@@ -1,0 +1,21 @@
+# Instrument PC settings - real SFTP push.
+# Paths are relative to the folder you run the command from (the repo root).
+
+[instrument]
+id = "READER-01"                       # name this PC reports in every log line
+outbox = "demo_run/instrument/outbox"  # where the reader software saves exports
+sent = "demo_run/instrument/sent"      # local copy of everything already sent
+transfer_log = "demo_run/instrument/transfer_log.csv"
+file_patterns = ["*.csv", "*.txt"]
+settle_seconds = 1   # file must be unchanged this long before sending (use 30-60 in real life)
+poll_seconds = 5
+
+[transfer]
+mode = "sftp"
+host = "127.0.0.1"
+port = 2222
+username = "labdrop"                              # SFTP-only account on the server
+key_file = "demo_run/keys/instrument_ed25519"     # private key, never leaves this PC
+known_hosts = "demo_run/keys/known_hosts"         # the server's expected host key
+remote_dir = "/incoming"                          # path inside the SFTP jail
+retries = 3

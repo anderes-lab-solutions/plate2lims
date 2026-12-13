@@ -1,0 +1,8 @@
+# Server / LIMS side settings when files arrive by the simulated (local) transfer.
+
+[server]
+landing = "demo_run/server/landing/incoming" # where the "transfer" drops files
+archive = "demo_run/server/archive"      # raw files kept forever, read-only
+errors = "demo_run/server/errors"        # rejected files + a note saying why
+database = "demo_run/server/lims.sqlite" # the mock LIMS
+poll_seconds = 5

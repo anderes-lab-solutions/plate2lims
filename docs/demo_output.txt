@@ -1,0 +1,112 @@
+
+=== 0. Clean slate ===
+
+=== 1. Start the locked-down SFTP server ===
+SFTP server up on 127.0.0.1:2222 (account: labdrop, jail: /srv/sftp/labdrop)
+
+=== 2. Instrument 'finishes' some plate reads (fake exports, incl. 4 bad ones) ===
+Wrote 3 plate maps to demo_run/platemaps
+Wrote 7 export files to demo_run/instrument/outbox
+CTG_PLT-000101_20261212_093000.csv
+CTG_PLT-000101_20261212_093000_reexport.csv
+CTG_PLT-000102_20261212_094500.csv
+CTG_PLT-000102_20261212_110000_rerun.csv
+CTG_PLT-999999_20261212_103000.csv
+HTRF_PLT-000201_20261212_101000.txt
+HTRF_PLT-000201_20261212_113000_rerun.txt
+
+=== 3. LIMS: create tables and register the plate maps ===
+2026-12-13 00:13:37,204 loader  INFO registered plate PLT-000101 (384-well, 384 wells)
+2026-12-13 00:13:37,207 loader  INFO registered plate PLT-000102 (384-well, 384 wells)
+2026-12-13 00:13:37,208 loader  INFO registered plate PLT-000201 (96-well, 96 wells)
+
+=== 4. Instrument PC: watcher pushes finished files (sftp) ===
+2026-12-13 00:13:38,761 watcher INFO watching demo_run/instrument/outbox (instrument READER-01, mode sftp)
+2026-12-13 00:13:38,861 watcher INFO Connected (version 2.0, client OpenSSH_9.6p1)
+2026-12-13 00:13:38,917 watcher INFO Authentication (publickey) successful!
+2026-12-13 00:13:38,960 watcher INFO [chan 0] Opened sftp connection (server version 3)
+2026-12-13 00:13:38,964 watcher INFO SENT CTG_PLT-000101_20261212_093000.csv  sha256=8e792a546838…
+2026-12-13 00:13:38,968 watcher INFO SENT CTG_PLT-000101_20261212_093000_reexport.csv  sha256=8e792a546838…
+2026-12-13 00:13:38,971 watcher INFO SENT CTG_PLT-000102_20261212_094500.csv  sha256=ec302487ef98…
+2026-12-13 00:13:38,974 watcher INFO SENT CTG_PLT-000102_20261212_110000_rerun.csv  sha256=ba3d0bdefbea…
+2026-12-13 00:13:38,978 watcher INFO SENT CTG_PLT-999999_20261212_103000.csv  sha256=e2f72bbd095b…
+2026-12-13 00:13:38,981 watcher INFO SENT HTRF_PLT-000201_20261212_101000.txt  sha256=74f9bce8fd0e…
+2026-12-13 00:13:38,983 watcher INFO SENT HTRF_PLT-000201_20261212_113000_rerun.txt  sha256=b0f8488acea8…
+2026-12-13 00:13:38,983 watcher INFO [chan 0] sftp session closed.
+
+=== 5. LIMS server: loader validates, loads, archives, rejects ===
+2026-12-13 00:13:39,077 loader  INFO LOADED CTG_PLT-000101_20261212_093000.csv -> run 1, plate PLT-000101, 384 wells
+2026-12-13 00:13:39,079 loader  WARNING DUPLICATE CTG_PLT-000101_20261212_093000_reexport.csv: identical to already-loaded file 'CTG_PLT-000101_20261212_093000.csv' (same SHA-256)
+2026-12-13 00:13:39,081 loader  INFO LOADED CTG_PLT-000102_20261212_094500.csv -> run 2, plate PLT-000102, 384 wells
+2026-12-13 00:13:39,082 loader  WARNING REJECTED CTG_PLT-000102_20261212_110000_rerun.csv: expected 384 wells for a 384-well plate, found 200 (file truncated?)
+2026-12-13 00:13:39,083 loader  WARNING REJECTED CTG_PLT-999999_20261212_103000.csv: plate PLT-999999 is not registered in the LIMS (no plate map loaded for it)
+2026-12-13 00:13:39,086 loader  INFO LOADED HTRF_PLT-000201_20261212_101000.txt -> run 3, plate PLT-000201, 96 wells
+2026-12-13 00:13:39,087 loader  WARNING REJECTED HTRF_PLT-000201_20261212_113000_rerun.txt: 1 non-numeric or negative values, e.g. ["D07='#ERR'"]
+2026-12-13 00:13:39,087 loader  INFO done: {'loaded': 3, 'duplicate': 1, 'rejected': 3}
+
+=== 6. What ended up where ===
+--- instrument transfer log ---
+timestamp_utc,file,status
+2026-12-13T00:13:38+00:00,CTG_PLT-000101_20261212_093000.csv,SENT
+2026-12-13T00:13:38+00:00,CTG_PLT-000101_20261212_093000_reexport.csv,SENT
+2026-12-13T00:13:38+00:00,CTG_PLT-000102_20261212_094500.csv,SENT
+2026-12-13T00:13:38+00:00,CTG_PLT-000102_20261212_110000_rerun.csv,SENT
+2026-12-13T00:13:38+00:00,CTG_PLT-999999_20261212_103000.csv,SENT
+2026-12-13T00:13:38+00:00,HTRF_PLT-000201_20261212_101000.txt,SENT
+2026-12-13T00:13:38+00:00,HTRF_PLT-000201_20261212_113000_rerun.txt,SENT
+
+--- server folders ---
+demo_run/server/archive/2026-12-13/74f9bce8fd0e_HTRF_PLT-000201_20261212_101000.txt
+demo_run/server/archive/2026-12-13/8e792a546838_CTG_PLT-000101_20261212_093000.csv
+demo_run/server/archive/2026-12-13/ec302487ef98_CTG_PLT-000102_20261212_094500.csv
+demo_run/server/errors/20261213T001339Z_CTG_PLT-000101_20261212_093000_reexport.csv
+demo_run/server/errors/20261213T001339Z_CTG_PLT-000101_20261212_093000_reexport.csv.error.txt
+demo_run/server/errors/20261213T001339Z_CTG_PLT-000102_20261212_110000_rerun.csv
+demo_run/server/errors/20261213T001339Z_CTG_PLT-000102_20261212_110000_rerun.csv.error.txt
+demo_run/server/errors/20261213T001339Z_CTG_PLT-999999_20261212_103000.csv
+demo_run/server/errors/20261213T001339Z_CTG_PLT-999999_20261212_103000.csv.error.txt
+demo_run/server/errors/20261213T001339Z_HTRF_PLT-000201_20261212_113000_rerun.txt
+demo_run/server/errors/20261213T001339Z_HTRF_PLT-000201_20261212_113000_rerun.txt.error.txt
+
+=== 7. What's in the LIMS ===
+
+Files received:
+  duplicate  1
+  loaded     3
+  rejected   3
+
+Runs loaded:
+  run 1  PLT-000101  CTG_Viability_384  read 2026-12-12T09:30:00  384 wells
+  run 2  PLT-000102  CTG_Viability_384  read 2026-12-12T09:45:00  384 wells
+  run 3  PLT-000201  HTRF_pERK_Ratio    read 2026-12-12T10:10:00  96 wells
+
+Per-compound mean signal at the top dose (10 uM), linked via the plate map:
+  PLT-000101  CMPD-0001  mean=  42737.0  n=6
+  PLT-000101  CMPD-0002  mean=  46440.0  n=6
+  PLT-000101  CMPD-0003  mean=  47947.0  n=6
+  PLT-000101  CMPD-0004  mean=  49471.0  n=6
+  PLT-000101  CMPD-0005  mean=  54409.0  n=6
+  PLT-000101  CMPD-0006  mean=  59156.0  n=6
+
+Rejected / duplicate files:
+  [duplicate] CTG_PLT-000101_20261212_093000_reexport.csv
+      why:  identical to already-loaded file 'CTG_PLT-000101_20261212_093000.csv' (same SHA-256)
+      kept: demo_run/server/errors/20261213T001339Z_CTG_PLT-000101_20261212_093000_reexport.csv
+  [rejected] CTG_PLT-000102_20261212_110000_rerun.csv
+      why:  expected 384 wells for a 384-well plate, found 200 (file truncated?)
+      kept: demo_run/server/errors/20261213T001339Z_CTG_PLT-000102_20261212_110000_rerun.csv
+  [rejected] CTG_PLT-999999_20261212_103000.csv
+      why:  plate PLT-999999 is not registered in the LIMS (no plate map loaded for it)
+      kept: demo_run/server/errors/20261213T001339Z_CTG_PLT-999999_20261212_103000.csv
+  [rejected] HTRF_PLT-000201_20261212_113000_rerun.txt
+      why:  1 non-numeric or negative values, e.g. ["D07='#ERR'"]
+      kept: demo_run/server/errors/20261213T001339Z_HTRF_PLT-000201_20261212_113000_rerun.txt
+
+
+=== 8. Security checks ===
+PASS  password login refused
+PASS  no shell commands (got: This service allows sftp connections only.)
+PASS  jailed: server's /etc is invisible
+PASS  jailed: can't write outside incoming/
+PASS  port forwarding refused
+PASS  unknown host key refused

@@ -1,0 +1,15 @@
+# Instrument PC settings - SIMULATED transfer (no SSH server needed).
+# Copies files straight into the server's landing folder on this machine.
+
+[instrument]
+id = "READER-01"
+outbox = "demo_run/instrument/outbox"
+sent = "demo_run/instrument/sent"
+transfer_log = "demo_run/instrument/transfer_log.csv"
+file_patterns = ["*.csv", "*.txt"]
+settle_seconds = 1
+poll_seconds = 5
+
+[transfer]
+mode = "local"
+local_landing = "demo_run/server/landing/incoming"

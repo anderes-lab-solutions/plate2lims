@@ -1,0 +1,8 @@
+# Server / LIMS side settings when files arrive by real SFTP.
+
+[server]
+landing = "/srv/sftp/labdrop/incoming"   # the SFTP account's upload folder
+archive = "demo_run/server/archive"      # raw files kept forever, read-only
+errors = "demo_run/server/errors"        # rejected files + a note saying why
+database = "demo_run/server/lims.sqlite" # the mock LIMS
+poll_seconds = 5
