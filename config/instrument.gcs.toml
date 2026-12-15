@@ -1,0 +1,18 @@
+# Instrument PC settings - Google Cloud Storage (GCS) push.
+# Uses a scoped service-account key (GOOGLE_APPLICATION_CREDENTIALS) or
+# Workload Identity to upload exports to gs://<bucket>/incoming/<filename>.
+
+[instrument]
+id = "READER-01"                       # name this PC reports in every log line
+outbox = "demo_run/instrument/outbox"  # where the reader software saves exports
+sent = "demo_run/instrument/sent"      # local copy of everything already sent
+transfer_log = "demo_run/instrument/transfer_log.csv"
+file_patterns = ["*.csv", "*.txt"]
+settle_seconds = 30                    # file must be unchanged this long before sending
+poll_seconds = 5
+
+[transfer]
+mode = "gcs"
+bucket = "client-plate2lims-landing"   # client-owned GCS landing bucket
+prefix = "incoming"                    # uploads <prefix>/<file> and <prefix>/<file>.done
+retries = 3
