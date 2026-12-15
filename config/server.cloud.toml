@@ -1,0 +1,45 @@
+# Server / LIMS side settings for Cloud Run + GCS Eventarc deployments.
+# Vendor-neutral configuration: specific ELN/LIMS or chat services are only
+# referenced in comments below as examples.
+
+[server]
+landing = "/tmp/plate2lims/landing"
+archive = "/tmp/plate2lims/archive"
+errors = "/tmp/plate2lims/errors"
+database = "/tmp/lims.db"
+poll_seconds = 5
+
+[gcs]
+bucket = "client-plate2lims-landing"
+incoming_prefix = "incoming"
+archive_prefix = "archive"
+errors_prefix = "errors"
+state_object = "state/lims.db"
+platemaps_prefix = "platemaps"
+
+[sink]
+# Available sink types: "sqlite", "webhook_rest", "csv_export"
+type = "sqlite"
+
+# Example REST API sink (e.g. Benchling, Signals, or a custom internal LIMS):
+# type = "webhook_rest"
+# endpoint = "https://lims.example.org/api/v1/assay-results"
+# token_env = "LIMS_API_TOKEN"
+# timeout_seconds = 30
+# max_retries = 4
+# backoff_base_seconds = 1.0
+# run_key = "run"
+# results_key = "results"
+
+# Example tidy CSV export sink (e.g. Google Drive, SharePoint, or file-drop ELN):
+# type = "csv_export"
+# output_dir = "/tmp/plate2lims/exports"
+
+[notify]
+enabled = false
+# Set webhook_url_env (e.g. pointing to a Slack or Microsoft Teams incoming webhook):
+# enabled = true
+# webhook_url_env = "PLATE2LIMS_NOTIFY_WEBHOOK_URL"
+# on_success = true
+# on_error = true
+# timeout_seconds = 10

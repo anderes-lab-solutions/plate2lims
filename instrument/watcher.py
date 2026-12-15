@@ -40,6 +40,27 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from transports import (
+        FileTransport,
+        GcsTransport,
+        LocalTransport,
+        SftpTransport,
+        _deliver_staged,
+        build_done_marker,
+        open_transport,
+    )
+except ImportError:
+    from instrument.transports import (
+        FileTransport,
+        GcsTransport,
+        LocalTransport,
+        SftpTransport,
+        _deliver_staged,
+        build_done_marker,
+        open_transport,
+    )
+
 log = logging.getLogger("watcher")
 
 # Files that instruments / Windows / Excel create while still writing.
@@ -125,99 +146,20 @@ def is_finished(path: Path, settle_seconds: float) -> bool:
 
 
 # --------------------------------------------------------------------------
-# Step 2: send it. Two interchangeable "transports" with the same 3 methods.
+# Step 2: send it via the configured pluggable transport
 # --------------------------------------------------------------------------
-
-class SftpTransport:
-    """Real SFTP push using paramiko (pure-Python SSH library)."""
-
-    def __init__(self, t: dict):
-        import paramiko  # imported here so "local" mode works without it
-
-        self.remote_dir = t.get("remote_dir", "/incoming").rstrip("/")
-        self.client = paramiko.SSHClient()
-        # Only trust servers we already know. An unknown or CHANGED host key
-        # is refused instead of silently accepted.
-        self.client.load_host_keys(t["known_hosts"])
-        self.client.set_missing_host_key_policy(paramiko.RejectPolicy())
-        self.client.connect(
-            hostname=t["host"],
-            port=int(t.get("port", 22)),
-            username=t["username"],
-            key_filename=t["key_file"],
-            allow_agent=False,
-            look_for_keys=False,   # use exactly the key in the config, nothing else
-            timeout=15,
-        )
-        self.sftp = self.client.open_sftp()
-
-    def put(self, local: Path, remote_name: str) -> int:
-        """Upload, then return the size the server reports (to compare)."""
-        remote = f"{self.remote_dir}/{remote_name}"
-        self.sftp.put(str(local), remote)
-        return self.sftp.stat(remote).st_size
-
-    def rename(self, old: str, new: str) -> None:
-        self.sftp.posix_rename(f"{self.remote_dir}/{old}", f"{self.remote_dir}/{new}")
-
-    def write_text(self, remote_name: str, text: str) -> None:
-        with self.sftp.open(f"{self.remote_dir}/{remote_name}", "w") as f:
-            f.write(text)
-
-    def close(self) -> None:
-        self.sftp.close()
-        self.client.close()
-
-
-class LocalTransport:
-    """
-    Simulated transfer: copies into a folder on this same machine. Same steps
-    as SFTP, so you can try the whole pipeline on a laptop with no SSH server.
-    """
-
-    def __init__(self, t: dict):
-        self.dest = Path(t["local_landing"])
-        self.dest.mkdir(parents=True, exist_ok=True)
-
-    def put(self, local: Path, remote_name: str) -> int:
-        target = self.dest / remote_name
-        shutil.copyfile(local, target)
-        return target.stat().st_size
-
-    def rename(self, old: str, new: str) -> None:
-        (self.dest / old).replace(self.dest / new)
-
-    def write_text(self, remote_name: str, text: str) -> None:
-        (self.dest / remote_name).write_text(text)
-
-    def close(self) -> None:
-        pass
-
-
-def open_transport(t: dict):
-    mode = t.get("mode", "sftp")
-    if mode == "sftp":
-        return SftpTransport(t)
-    if mode == "local":
-        return LocalTransport(t)
-    raise ValueError(f"unknown transfer mode {mode!r}")
-
 
 def send_one(transport, path: Path, digest: str, instrument_id: str) -> None:
     """
-    Upload under a temporary name, check the size, rename, then drop the
-    .done marker. The server ignores anything without a .done marker, so it
-    can never pick up a half-uploaded file.
+    Upload the raw export and publish its ``.done`` marker atomically.
+    The server ignores anything without a ``.done`` marker, so it can never
+    pick up a half-uploaded file.
     """
-    size = path.stat().st_size
-    part_name = path.name + ".part"
-    remote_size = transport.put(path, part_name)
-    if remote_size != size:
-        raise IOError(f"size mismatch after upload: local {size}, remote {remote_size}")
-    transport.rename(part_name, path.name)
-    marker = (f"sha256={digest}\nbytes={size}\n"
-              f"instrument={instrument_id}\nsent_at={now_iso()}\n")
-    transport.write_text(path.name + ".done", marker)
+    sent_at = now_iso()
+    if hasattr(transport, "deliver"):
+        transport.deliver(path, digest, instrument_id, sent_at)
+    else:
+        _deliver_staged(transport, path, digest, instrument_id, sent_at)
 
 
 # --------------------------------------------------------------------------

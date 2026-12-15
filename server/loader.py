@@ -28,6 +28,7 @@ import csv
 import hashlib
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import time
@@ -35,11 +36,20 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from parsers import ParseError, parse_export
-from validate import validate
+try:
+    from notify import NotificationEvent, WebhookNotifier, build_notifier
+    from parsers import ParseError, parse_export
+    from sinks import LimsSink, RunPayload, SinkError, WellResult, build_sink
+    from validate import validate
+except ImportError:
+    from server.notify import NotificationEvent, WebhookNotifier, build_notifier
+    from server.parsers import ParseError, parse_export
+    from server.sinks import LimsSink, RunPayload, SinkError, WellResult, build_sink
+    from server.validate import validate
 
 log = logging.getLogger("loader")
 HERE = Path(__file__).parent
+_HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 # --------------------------------------------------------------------------
@@ -48,12 +58,25 @@ HERE = Path(__file__).parent
 
 class Settings:
     def __init__(self, path: Path):
-        cfg = tomllib.loads(path.read_text())["server"]
-        self.landing = Path(cfg["landing"])
-        self.archive = Path(cfg["archive"])
-        self.errors = Path(cfg["errors"])
-        self.database = Path(cfg["database"])
-        self.poll_seconds = float(cfg.get("poll_seconds", 5))
+        cfg = tomllib.loads(path.read_text())
+        self._init_from_dict(cfg)
+
+    def _init_from_dict(self, cfg: dict) -> None:
+        srv = cfg["server"]
+        self.landing = Path(srv["landing"])
+        self.archive = Path(srv["archive"])
+        self.errors = Path(srv["errors"])
+        self.database = Path(srv["database"])
+        self.poll_seconds = float(srv.get("poll_seconds", 5))
+        self.sink_config = dict(cfg.get("sink", {}))
+        self.notify_config = dict(cfg.get("notify", {}))
+        self.gcs_config = dict(cfg.get("gcs", {}))
+
+    @classmethod
+    def from_dict(cls, cfg: dict) -> "Settings":
+        obj = cls.__new__(cls)
+        obj._init_from_dict(cfg)
+        return obj
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -104,9 +127,15 @@ def register_platemap(db: sqlite3.Connection, csv_path: Path) -> str:
 # --------------------------------------------------------------------------
 
 def read_marker(marker: Path) -> dict[str, str]:
-    """The .done marker is simple key=value lines written by the watcher."""
+    """
+    Read a ``.done`` marker file. Supports ``key=value`` lines written by
+    the watcher as well as a bare 64-character SHA-256 hex digest line.
+    """
+    lines = [ln.strip() for ln in marker.read_text().splitlines() if ln.strip()]
+    if len(lines) == 1 and "=" not in lines[0] and _HEX64_RE.match(lines[0]):
+        return {"sha256": lines[0].lower()}
     out = {}
-    for line in marker.read_text().splitlines():
+    for line in lines:
         key, _, value = line.partition("=")
         out[key.strip()] = value.strip()
     return out
@@ -131,11 +160,74 @@ def archive_path_for(s: Settings, data: Path, digest: str, when: datetime) -> Pa
     return s.archive / when.strftime("%Y-%m-%d") / f"{digest[:12]}_{data.name}"
 
 
-def process_one(s: Settings, db: sqlite3.Connection, marker: Path) -> str:
+def build_run_payload(
+    db: sqlite3.Connection,
+    export,
+    *,
+    filename: str,
+    digest: str,
+    size: int,
+    stored_path: Path,
+    received: datetime,
+) -> RunPayload:
+    """Join parsed well measurements with registered plate-map sample metadata."""
+    fmt_row = db.execute(
+        "SELECT plate_format FROM plates WHERE plate_id = ?",
+        (export.plate_id,),
+    ).fetchone()
+    plate_format = int(fmt_row[0]) if fmt_row else len(export.wells)
+
+    well_rows = db.execute(
+        "SELECT well, sample_id, conc_uM, role FROM plate_wells WHERE plate_id = ?",
+        (export.plate_id,),
+    ).fetchall()
+    well_meta = {w: (sample_id, conc_uM, role) for w, sample_id, conc_uM, role in well_rows}
+
+    results = []
+    for well, raw_value in sorted(export.wells.items()):
+        sample_id, conc_uM, role = well_meta.get(well, ("", None, ""))
+        results.append(
+            WellResult(
+                plate_barcode=export.plate_id,
+                well=well,
+                compound_id=sample_id,
+                dose=conc_uM,
+                value=float(raw_value),
+                role=role,
+            )
+        )
+
+    return RunPayload(
+        filename=filename,
+        sha256=digest,
+        bytes=size,
+        stored_path=str(stored_path),
+        plate_barcode=export.plate_id,
+        plate_format=plate_format,
+        instrument_id=export.instrument_id,
+        protocol=export.protocol,
+        read_at=export.read_at,
+        units=export.units,
+        loaded_at=received.isoformat(timespec="seconds"),
+        results=results,
+    )
+
+
+def process_one(
+    s: Settings,
+    db: sqlite3.Connection,
+    marker: Path,
+    *,
+    sink: LimsSink | None = None,
+    notifier: WebhookNotifier | None = None,
+) -> str:
     data = marker.with_suffix("")          # "x.csv.done" -> "x.csv"
     if not data.exists():
         log.warning("marker without data file, skipping for now: %s", marker.name)
         return "waiting"
+
+    active_sink = sink or build_sink(getattr(s, "sink_config", None), db)
+    active_notifier = notifier if notifier is not None else build_notifier(getattr(s, "notify_config", None))
 
     received = utc_now()
     stamp = received.strftime("%Y%m%dT%H%M%SZ")
@@ -156,6 +248,15 @@ def process_one(s: Settings, db: sqlite3.Connection, marker: Path) -> str:
         with db:
             record(status, stored, "; ".join(reasons))
         log.warning("%s %s: %s", status.upper(), data.name, "; ".join(reasons))
+        if active_notifier is not None:
+            active_notifier.notify(
+                NotificationEvent(
+                    status=status,
+                    filename=data.name,
+                    reasons=list(reasons),
+                    stored_path=str(stored),
+                )
+            )
         return status
 
     # 1. checksum: did the file arrive exactly as it left the instrument?
@@ -181,43 +282,67 @@ def process_one(s: Settings, db: sqlite3.Connection, marker: Path) -> str:
     if problems:
         return reject(problems)
 
-    # 5. load. Copy to archive first, then write to the DB in ONE transaction.
-    #    If the DB step fails, nothing half-loaded is left behind.
+    # 5. load. Copy to archive first, then write through the configured sink.
+    #    If the sink step fails, nothing half-loaded is left behind.
     dest = archive_path_for(s, data, digest, received)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(data, dest)
+    payload = build_run_payload(
+        db,
+        export,
+        filename=data.name,
+        digest=digest,
+        size=size,
+        stored_path=dest,
+        received=received,
+    )
     try:
-        with db:
-            file_id = record("loaded", dest, None)
-            run_id = db.execute(
-                "INSERT INTO runs (file_id, plate_id, instrument_id, protocol, read_at,"
-                " units, loaded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (file_id, export.plate_id, export.instrument_id, export.protocol,
-                 export.read_at, export.units, received.isoformat(timespec="seconds"))
-            ).lastrowid
-            db.executemany(
-                "INSERT INTO results (run_id, plate_id, well, value) VALUES (?, ?, ?, ?)",
-                [(run_id, export.plate_id, w, float(v)) for w, v in export.wells.items()])
-    except sqlite3.Error as e:
+        write_result = active_sink.write_run(payload)
+        if not active_sink.handles_raw_files_record:
+            with db:
+                record("loaded", dest, None)
+    except (SinkError, sqlite3.Error) as e:
         dest.unlink(missing_ok=True)
-        return reject([f"database error while loading: {e}"])
+        return reject([str(e)])
 
     # 6. archived copy is the record now: make it read-only, clear the landing folder
     os.chmod(dest, 0o444)
     data.unlink()
     marker.unlink()
-    log.info("LOADED %s -> run %d, plate %s, %d wells", data.name, run_id,
-             export.plate_id, len(export.wells))
+    if active_sink.handles_raw_files_record and isinstance(write_result, int):
+        log.info("LOADED %s -> run %d, plate %s, %d wells", data.name, write_result,
+                 export.plate_id, len(export.wells))
+    else:
+        log.info("LOADED %s -> sink=%s, plate %s, %d wells", data.name, write_result,
+                 export.plate_id, len(export.wells))
+    if active_notifier is not None:
+        active_notifier.notify(
+            NotificationEvent(
+                status="loaded",
+                filename=data.name,
+                plate_id=export.plate_id,
+                plate_format=payload.plate_format,
+                well_count=len(export.wells),
+                protocol=export.protocol,
+                stored_path=str(dest),
+            )
+        )
     return "loaded"
 
 
-def run_once(s: Settings, db: sqlite3.Connection) -> dict[str, int]:
+def run_once(
+    s: Settings,
+    db: sqlite3.Connection,
+    *,
+    sink: LimsSink | None = None,
+    notifier: WebhookNotifier | None = None,
+) -> dict[str, int]:
     counts: dict[str, int] = {}
     markers = sorted(s.landing.glob("*.done"))
     if not markers:
         log.info("landing folder empty: %s", s.landing)
     for marker in markers:
-        result = process_one(s, db, marker)
+        result = process_one(s, db, marker, sink=sink, notifier=notifier)
         counts[result] = counts.get(result, 0) + 1
     return counts
 
