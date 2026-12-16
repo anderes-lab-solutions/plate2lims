@@ -6,7 +6,7 @@
 #   4. Eventarc trigger on google.cloud.storage.object.v1.finalized
 #
 # Usage:
-#   PROJECT_ID=my-gcp-project REGION=us-central1 BUCKET_NAME=my-plate2lims-bucket \
+#   PROJECT_ID=YOUR_GCP_PROJECT_ID REGION=us-central1 BUCKET_NAME=YOUR_GCS_BUCKET \
 #     bash infra/bootstrap_gcp.sh
 set -euo pipefail
 

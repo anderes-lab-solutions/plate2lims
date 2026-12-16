@@ -1,5 +1,25 @@
-demo_run/
-__pycache__/
-.pytest_cache/
+# Local secrets & live environment configs
+.env
+.env.*
+*.live.toml
+
+# Local databases & temporary demo/test outputs
+*.db
 *.sqlite
+*.sqlite3
+demo_run/
+tmp/
+*.tmp
+*.part
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# OS & local IDE agent files
+.DS_Store
 .agents/
