@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>plate2lims — Automated Assay Data Pipeline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Smooth transitions for SVG node states */
+    .node-group {
+      cursor: pointer;
+      transition: transform 0.25s ease, filter 0.25s ease;
+    }
+    .node-group:hover {
+      filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.12));
+    }
+    .node-card {
+      transition: stroke 0.3s ease, stroke-width 0.3s ease, fill 0.3s ease;
+    }
+
+    /* Animated flow dashed line overlay */
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .path-active {
+      stroke-dasharray: 8 4;
+      animation: flowDash 0.8s linear infinite;
+    }
+
+    /* Subtle pulse ring on active node */
+    @keyframes pulseRing {
+      0% {
+        opacity: 0.75;
+        transform: scale(0.98);
+      }
+      70% {
+        opacity: 0;
+        transform: scale(1.04);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.04);
+      }
+    }
+    .pulse-outline {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col justify-between antialiased selection:bg-sky-100 selection:text-sky-900">
+
+  <!-- Top Header -->
+  <header class="w-full max-w-7xl mx-auto px-4 sm:px-8 pt-6 pb-3 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900 text-white font-bold text-sm tracking-tight shadow-sm">
+          p2L
+        </span>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          plate2lims <span class="text-slate-400 font-normal">—</span> Automated Assay Data Pipeline
+        </h1>
+      </div>
+      <p class="text-sm text-slate-500 mt-1">
+        From Benchtop Plate Reader to Validated LIMS Records in Seconds &middot; <span class="font-medium text-slate-600">Anderes Lab Solutions</span>
+      </p>
+    </div>
+
+    <!-- Playback Controls -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="btnPlayPause" type="button"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-medium hover:bg-slate-800 active:scale-[0.99] transition shadow-sm">
+        <svg id="iconPause" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6" />
+        </svg>
+        <svg id="iconPlay" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 5v14l11-7z" />
+        </svg>
+        <span id="labelPlayPause">Pause</span>
+      </button>
+
+      <button id="btnStep" type="button"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-100 hover:border-slate-300 active:scale-[0.99] transition shadow-sm">
+        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+        <span>Step Next</span>
+      </button>
+
+      <button id="btnReplay" type="button"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-100 hover:border-slate-300 active:scale-[0.99] transition shadow-sm">
+        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114.3-4.6M20 15a8 8 0 01-14.3 4.6" />
+        </svg>
+        <span>Replay</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Scenario Selector Tabs -->
+  <section class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-2">
+    <div class="bg-white border border-slate-200/90 rounded-xl p-1.5 shadow-sm flex flex-wrap gap-1.5" role="tablist" aria-label="Pipeline Scenarios">
+      <button type="button" data-scenario="auto"
+        class="scenario-tab flex-1 min-w-[170px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-slate-900 text-white shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+        <span>All Scenarios (Auto-Loop)</span>
+      </button>
+
+      <button type="button" data-scenario="valid"
+        class="scenario-tab flex-1 min-w-[170px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>1. Valid 384-Well Run</span>
+      </button>
+
+      <button type="button" data-scenario="error"
+        class="scenario-tab flex-1 min-w-[170px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100">
+        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+        <span>2. Malformed Data (#ERR)</span>
+      </button>
+
+      <button type="button" data-scenario="duplicate"
+        class="scenario-tab flex-1 min-w-[170px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100">
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span>3. Duplicate Re-Export</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Main SVG Workflow Canvas -->
+  <main class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-3 flex-1 flex flex-col justify-center">
+    <div class="bg-white border border-slate-200/90 rounded-2xl shadow-sm p-3 sm:p-5 relative overflow-hidden">
+      <!-- Top Scenario Badge inside Canvas -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+        <div class="flex items-center gap-2">
+          <span id="scenarioBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span id="scenarioBadgeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span id="scenarioBadgeText">Scenario 1 of 3 &middot; Valid 384-Well Run</span>
+          </span>
+          <span id="stepCounter" class="text-xs font-medium text-slate-400">Step 1 / 5</span>
+        </div>
+        <span class="text-xs text-slate-400 hidden sm:inline">Click any stage card to inspect details</span>
+      </div>
+
+      <!-- Responsive Vector Diagram -->
+      <div class="w-full overflow-x-auto">
+        <svg id="pipelineSvg" viewBox="0 0 1240 530" class="w-full h-auto min-w-[780px] select-none" role="img" aria-label="plate2lims automated data pipeline diagram">
+          <defs>
+            <!-- Soft card shadow -->
+            <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="125%">
+              <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.06" />
+            </filter>
+
+            <!-- Packet glow -->
+            <filter id="packetGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            <!-- Arrow markers -->
+            <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#94a3b8" />
+            </marker>
+            <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284c7" />
+            </marker>
+            <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669" />
+            </marker>
+            <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#e11d48" />
+            </marker>
+            <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d97706" />
+            </marker>
+          </defs>
+
+          <!-- Subtle Zone Background Dividers -->
+          <rect x="16" y="14" width="442" height="502" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+          <text x="34" y="38" fill="#64748b" font-size="11" font-weight="700" letter-spacing="0.08em">LAB INSTRUMENT &amp; EDGE PC</text>
+
+          <rect x="474" y="14" width="450" height="502" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+          <text x="492" y="38" fill="#64748b" font-size="11" font-weight="700" letter-spacing="0.08em">SERVERLESS CLOUD INGESTION &amp; VALIDATION</text>
+
+          <rect x="940" y="14" width="284" height="502" rx="16" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+          <text x="958" y="38" fill="#64748b" font-size="11" font-weight="700" letter-spacing="0.08em">OUTCOMES &amp; ALERTS</text>
+
+          <!-- ==================== CONNECTOR PATHS ==================== -->
+          <!-- Base Tracks -->
+          <path id="track-1-2" d="M 218 265 L 264 265" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" marker-end="url(#arrowSlate)" />
+          <path id="track-2-3" d="M 444 265 L 494 265" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" marker-end="url(#arrowSlate)" />
+          <path id="track-3-4" d="M 674 265 L 722 265" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" marker-end="url(#arrowSlate)" />
+
+          <!-- Branch A: Validation Engine (906, 235) -> LIMS & Archive (962, 118) -->
+          <path id="track-4-lims" d="M 906 232 C 934 232, 932 118, 960 118" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" marker-end="url(#arrowSlate)" />
+
+          <!-- Branch B/C: Validation Engine (906, 298) -> Error Quarantine (962, 298) -->
+          <path id="track-4-quarantine" d="M 906 298 L 960 298" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" marker-end="url(#arrowSlate)" />
+
+          <!-- Notification paths to Real-Time Team Alerts (Slack) at (962, 444) -->
+          <!-- From LIMS (Valid) -->
+          <path id="track-lims-slack" d="M 1092 178 L 1092 204 C 1092 214, 1208 214, 1208 298 C 1208 386, 1208 444, 1192 444" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="4 4" marker-end="url(#arrowSlate)" />
+          <!-- From Quarantine (Error / Duplicate) -->
+          <path id="track-quarantine-slack" d="M 1076 356 L 1076 392" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="4 4" marker-end="url(#arrowSlate)" />
+
+          <!-- Active Highlight Overlays -->
+          <path id="active-1-2" d="M 218 265 L 264 265" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-linecap="round" opacity="0" />
+          <path id="active-2-3" d="M 444 265 L 494 265" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-linecap="round" opacity="0" />
+          <path id="active-3-4" d="M 674 265 L 722 265" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-linecap="round" opacity="0" />
+          <path id="active-4-lims" d="M 906 232 C 934 232, 932 118, 960 118" fill="none" stroke="#059669" stroke-width="3.5" stroke-linecap="round" opacity="0" />
+          <path id="active-4-quarantine" d="M 906 298 L 960 298" fill="none" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round" opacity="0" />
+          <path id="active-lims-slack" d="M 1092 178 L 1092 204 C 1092 214, 1208 214, 1208 298 C 1208 386, 1208 444, 1192 444" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" opacity="0" />
+          <path id="active-quarantine-slack" d="M 1076 356 L 1076 392" fill="none" stroke="#e11d48" stroke-width="3" stroke-linecap="round" opacity="0" />
+
+          <!-- Connector Micro-Labels -->
+          <g font-size="10" font-weight="600" fill="#64748b" text-anchor="middle">
+            <text x="241" y="253">CSV/TXT</text>
+            <text x="469" y="253">+ .done</text>
+            <text x="698" y="253">Event</text>
+            <text id="lblBranchPass" x="932" y="162" fill="#059669">PASS</text>
+            <text id="lblBranchFail" x="933" y="286" fill="#64748b">FLAG</text>
+          </g>
+
+          <!-- ==================== STAGE NODES ==================== -->
+
+          <!-- STAGE 1: Benchtop Plate Reader -->
+          <g id="node-reader" class="node-group" data-node="reader" filter="url(#cardShadow)">
+            <rect id="pulse-reader" x="34" y="185" width="184" height="160" rx="14" fill="none" stroke="#0284c7" stroke-width="2.5" opacity="0" />
+            <rect id="card-reader" class="node-card" x="34" y="185" width="184" height="160" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <!-- Icon Badge -->
+            <rect x="50" y="201" width="34" height="34" rx="8" fill="#e0f2fe" />
+            <g transform="translate(57, 208)" stroke="#0284c7" stroke-width="1.8" fill="none">
+              <rect x="2" y="3" width="16" height="14" rx="2" />
+              <circle cx="6" cy="8" r="1" fill="#0284c7" />
+              <circle cx="10" cy="8" r="1" fill="#0284c7" />
+              <circle cx="14" cy="8" r="1" fill="#0284c7" />
+              <circle cx="6" cy="12" r="1" fill="#0284c7" />
+              <circle cx="10" cy="12" r="1" fill="#0284c7" />
+              <circle cx="14" cy="12" r="1" fill="#0284c7" />
+            </g>
+            <text x="92" y="216" font-size="10" font-weight="700" fill="#0284c7">STAGE 1</text>
+            <text x="92" y="231" font-size="11" font-weight="600" fill="#64748b">Instrument</text>
+
+            <text x="50" y="258" font-size="14" font-weight="700" fill="#0f172a">Benchtop Plate</text>
+            <text x="50" y="276" font-size="14" font-weight="700" fill="#0f172a">Reader</text>
+
+            <text x="50" y="301" font-size="11.5" fill="#475569">Exports raw 96/384-well</text>
+            <text x="50" y="317" font-size="11.5" fill="#475569">CSV or TXT assay run to</text>
+            <text x="50" y="333" font-size="11.5" fill="#475569">local outbox folder.</text>
+          </g>
+
+          <!-- STAGE 2: Local Edge Watcher -->
+          <g id="node-watcher" class="node-group" data-node="watcher" filter="url(#cardShadow)">
+            <rect id="pulse-watcher" x="266" y="185" width="178" height="160" rx="14" fill="none" stroke="#0284c7" stroke-width="2.5" opacity="0" />
+            <rect id="card-watcher" class="node-card" x="266" y="185" width="178" height="160" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <rect x="282" y="201" width="34" height="34" rx="8" fill="#e0f2fe" />
+            <g transform="translate(289, 208)" stroke="#0284c7" stroke-width="1.8" fill="none">
+              <path d="M12 2L4 5v6c0 5.2 3.4 10 8 11 4.6-1 8-5.8 8-11V5l-8-3z" transform="scale(0.85)" />
+              <path d="M7 10.5l2.5 2.5L14 8.5" />
+            </g>
+            <text x="324" y="216" font-size="10" font-weight="700" fill="#0284c7">STAGE 2</text>
+            <text x="324" y="231" font-size="11" font-weight="600" fill="#64748b">Edge Agent</text>
+
+            <text x="282" y="258" font-size="14" font-weight="700" fill="#0f172a">Local Edge</text>
+            <text x="282" y="276" font-size="14" font-weight="700" fill="#0f172a">Watcher</text>
+
+            <text x="282" y="301" font-size="11.5" fill="#475569">Confirms write completion,</text>
+            <text x="282" y="317" font-size="11.5" fill="#475569">hashes SHA-256, &amp; uploads</text>
+            <text x="282" y="333" font-size="11.5" fill="#475569">with atomic .done marker.</text>
+          </g>
+
+          <!-- STAGE 3: Cloud Landing Zone -->
+          <g id="node-landing" class="node-group" data-node="landing" filter="url(#cardShadow)">
+            <rect id="pulse-landing" x="496" y="185" width="178" height="160" rx="14" fill="none" stroke="#0284c7" stroke-width="2.5" opacity="0" />
+            <rect id="card-landing" class="node-card" x="496" y="185" width="178" height="160" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <rect x="512" y="201" width="34" height="34" rx="8" fill="#e0f2fe" />
+            <g transform="translate(519, 208)" stroke="#0284c7" stroke-width="1.8" fill="none">
+              <path d="M6 15h9a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 5 8.5 3.5 3.5 0 0 0 6 15z" />
+            </g>
+            <text x="554" y="216" font-size="10" font-weight="700" fill="#0284c7">STAGE 3</text>
+            <text x="554" y="231" font-size="11" font-weight="600" fill="#64748b">Storage &amp; Event</text>
+
+            <text x="512" y="258" font-size="14" font-weight="700" fill="#0f172a">Cloud Landing</text>
+            <text x="512" y="276" font-size="14" font-weight="700" fill="#0f172a">Zone</text>
+
+            <text x="512" y="301" font-size="11.5" fill="#475569">Encrypted object storage</text>
+            <text x="512" y="317" font-size="11.5" fill="#475569">triggers an instant event</text>
+            <text x="512" y="333" font-size="11.5" fill="#475569">when .done marker lands.</text>
+          </g>
+
+          <!-- STAGE 4: Serverless Validation & Parsing Engine -->
+          <g id="node-engine" class="node-group" data-node="engine" filter="url(#cardShadow)">
+            <rect id="pulse-engine" x="724" y="168" width="182" height="194" rx="14" fill="none" stroke="#0284c7" stroke-width="2.5" opacity="0" />
+            <rect id="card-engine" class="node-card" x="724" y="168" width="182" height="194" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <rect x="740" y="184" width="34" height="34" rx="8" fill="#e0f2fe" />
+            <g transform="translate(747, 191)" stroke="#0284c7" stroke-width="1.8" fill="none">
+              <rect x="3" y="3" width="14" height="14" rx="3" />
+              <path d="M7 10h6M10 7v6" />
+            </g>
+            <text x="782" y="199" font-size="10" font-weight="700" fill="#0284c7">STAGE 4</text>
+            <text x="782" y="214" font-size="11" font-weight="600" fill="#64748b">Quality Gate</text>
+
+            <text x="740" y="241" font-size="14" font-weight="700" fill="#0f172a">Serverless Validation</text>
+            <text x="740" y="259" font-size="14" font-weight="700" fill="#0f172a">&amp; Parsing Engine</text>
+
+            <text x="740" y="284" font-size="11.5" fill="#475569">&bull; Joins plate map metadata</text>
+            <text x="740" y="301" font-size="11.5" fill="#475569">&bull; Checks well value integrity</text>
+            <text x="740" y="318" font-size="11.5" fill="#475569">&bull; Screens SHA-256 history</text>
+            <text x="740" y="344" font-size="10.5" font-weight="600" fill="#0284c7">Zero idle server cost</text>
+          </g>
+
+          <!-- STAGE 5A: LIMS Database & Immutable Archive (Top Right) -->
+          <g id="node-lims" class="node-group" data-node="lims" filter="url(#cardShadow)">
+            <rect id="pulse-lims" x="962" y="56" width="242" height="122" rx="14" fill="none" stroke="#059669" stroke-width="2.5" opacity="0" />
+            <rect id="card-lims" class="node-card" x="962" y="56" width="242" height="122" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <rect x="976" y="70" width="32" height="32" rx="8" fill="#d1fae5" />
+            <g transform="translate(982, 76)" stroke="#059669" stroke-width="2" fill="none">
+              <path d="M4 10l4 4 8-8" />
+            </g>
+            <text x="1016" y="83" font-size="10" font-weight="700" fill="#059669">VALID RUN OUTCOME</text>
+            <text x="1016" y="99" font-size="13" font-weight="700" fill="#0f172a">LIMS DB &amp; Archive</text>
+
+            <text x="976" y="124" font-size="11.5" fill="#475569">384 wells normalized &amp; stored;</text>
+            <text x="976" y="140" font-size="11.5" fill="#475569">raw export locked in immutable</text>
+            <text x="976" y="156" font-size="11.5" fill="#475569">date-stamped audit archive.</text>
+          </g>
+
+          <!-- STAGE 5B/C: Error Quarantine & Diagnostic Log (Middle Right) -->
+          <g id="node-quarantine" class="node-group" data-node="quarantine" filter="url(#cardShadow)">
+            <rect id="pulse-quarantine" x="962" y="234" width="242" height="122" rx="14" fill="none" stroke="#e11d48" stroke-width="2.5" opacity="0" />
+            <rect id="card-quarantine" class="node-card" x="962" y="234" width="242" height="122" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <rect id="badgeBg-quarantine" x="976" y="248" width="32" height="32" rx="8" fill="#ffe4e6" />
+            <g id="badgeIcon-quarantine" transform="translate(982, 254)" stroke="#e11d48" stroke-width="2" fill="none">
+              <path d="M10 3L2 17h16L10 3z" />
+              <path d="M10 8v4M10 14.5h.01" />
+            </g>
+            <text id="tag-quarantine" x="1016" y="261" font-size="10" font-weight="700" fill="#e11d48">BLOCKED OUTCOME</text>
+            <text x="1016" y="277" font-size="13" font-weight="700" fill="#0f172a">Error Quarantine</text>
+
+            <text id="qLine1" x="976" y="302" font-size="11.5" fill="#475569">Prevents bad or duplicate data</text>
+            <text id="qLine2" x="976" y="318" font-size="11.5" fill="#475569">from corrupting LIMS tables;</text>
+            <text id="qLine3" x="976" y="334" font-size="11.5" fill="#475569">saves raw file + error report.</text>
+          </g>
+
+          <!-- STAGE 5D: Real-Time Team Alerts (Bottom Right) -->
+          <g id="node-slack" class="node-group" data-node="slack" filter="url(#cardShadow)">
+            <rect id="pulse-slack" x="962" y="394" width="228" height="104" rx="14" fill="none" stroke="#0284c7" stroke-width="2.5" opacity="0" />
+            <rect id="card-slack" class="node-card" x="962" y="394" width="228" height="104" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <rect x="976" y="408" width="32" height="32" rx="8" fill="#f1f5f9" />
+            <g transform="translate(982, 414)" stroke="#334155" stroke-width="1.8" fill="none">
+              <path d="M15 11a5 5 0 0 0-10 0c0 3-1.5 4-1.5 4h13s-1.5-1-1.5-4z" />
+              <path d="M8.5 17.5a2 2 0 0 0 3 0" />
+            </g>
+            <text x="1016" y="421" font-size="10" font-weight="700" fill="#475569">INSTANT VISIBILITY</text>
+            <text x="1016" y="437" font-size="13" font-weight="700" fill="#0f172a">Real-Time Team Alerts</text>
+
+            <text id="slackLine1" x="976" y="461" font-size="11.5" fill="#475569">Posts structured load summary</text>
+            <text id="slackLine2" x="976" y="477" font-size="11.5" fill="#475569">or actionable error alert to Slack.</text>
+          </g>
+
+          <!-- ==================== ANIMATED DATA PACKET ==================== -->
+          <g id="dataPacket" opacity="0" filter="url(#packetGlow)">
+            <circle id="packetHalo" cx="0" cy="0" r="14" fill="#0284c7" opacity="0.22" />
+            <circle id="packetCore" cx="0" cy="0" r="7" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+    </div>
+  </main>
+
+  <!-- Live Narrative Caption Footer -->
+  <footer class="w-full max-w-7xl mx-auto px-4 sm:px-8 pb-6 pt-1">
+    <div id="captionBox" class="bg-white border border-slate-200/90 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <span id="captionStepPill" class="mt-0.5 shrink-0 inline-flex items-center justify-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-100 text-sky-800">
+          STEP 1
+        </span>
+        <div>
+          <h2 id="captionTitle" class="text-sm sm:text-base font-bold text-slate-900">
+            Benchtop Plate Reader Exports Assay Run
+          </h2>
+          <p id="captionDesc" class="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">
+            The plate reader finishes scanning a 384-well viability plate and writes the raw export file into the instrument PC's local outbox folder.
+          </p>
+        </div>
+      </div>
+
+      <!-- Progress Dots -->
+      <div class="flex items-center gap-2 shrink-0 self-end sm:self-center" aria-label="Step Progress">
+        <span id="dot-0" class="w-2.5 h-2.5 rounded-full bg-slate-900 transition-all"></span>
+        <span id="dot-1" class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+        <span id="dot-2" class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+        <span id="dot-3" class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+        <span id="dot-4" class="w-2.5 h-2.5 rounded-full bg-slate-200 transition-all"></span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Scenario & Step Definitions
+     * Each scenario runs through 5 clear stages:
+     *   0 -> Benchtop Plate Reader
+     *   1 -> Local Edge Watcher
+     *   2 -> Cloud Landing Zone
+     *   3 -> Serverless Validation & Parsing Engine
+     *   4 -> Branching Outcome (LIMS Archive OR Quarantine) + Team Slack Alert
+     */
+    const SCENARIOS = {
+      valid: {
+        id: 'valid',
+        badgeText: 'Scenario 1 of 3 · Valid 384-Well Run',
+        accent: '#059669',      // Emerald
+        pillBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        dotClass: 'bg-emerald-500',
+        outcomeNode: 'lims',
+        outcomePath: 'active-4-lims',
+        slackPath: 'active-lims-slack',
+        steps: [
+          {
+            node: 'reader',
+            path: null,
+            packetColor: '#0284c7',
+            title: 'Benchtop Plate Reader Exports 384-Well Run',
+            desc: 'The plate reader completes its luminescence scan and writes a raw 384-well assay file into the local instrument folder—no manual USB drives or copy-pasting required.'
+          },
+          {
+            node: 'watcher',
+            path: 'active-1-2',
+            packetColor: '#0284c7',
+            title: 'Local Edge Watcher Fingerprints & Uploads File',
+            desc: 'The lightweight edge agent waits until file writing finishes, computes a cryptographic SHA-256 fingerprint, and uploads the export alongside an atomic .done completion marker.'
+          },
+          {
+            node: 'landing',
+            path: 'active-2-3',
+            packetColor: '#0284c7',
+            title: 'Cloud Landing Zone Triggers Event Automatically',
+            desc: 'Encrypted cloud storage receives the completed file and immediately fires an event trigger—waking up the validation engine only when new data arrives.'
+          },
+          {
+            node: 'engine',
+            path: 'active-3-4',
+            packetColor: '#0284c7',
+            title: 'Validation Engine Parses Wells & Verifies Integrity',
+            desc: 'The serverless engine joins the plate map metadata, confirms all 384 well readings are valid numbers, and verifies the SHA-256 fingerprint has not been loaded before.'
+          },
+          {
+            node: 'lims',
+            secondaryNode: 'slack',
+            path: 'active-4-lims',
+            secondaryPath: 'active-lims-slack',
+            packetColor: '#059669',
+            title: 'Loaded into LIMS Database & Team Notified in Slack',
+            desc: 'Normalized 384-well results are committed to the LIMS database, the raw file is locked in an immutable audit archive, and a confirmation summary posts to Slack.'
+          }
+        ]
+      },
+      error: {
+        id: 'error',
+        badgeText: 'Scenario 2 of 3 · Malformed Data (#ERR)',
+        accent: '#e11d48',      // Rose
+        pillBg: 'bg-rose-50 text-rose-700 border-rose-200',
+        dotClass: 'bg-rose-500',
+        outcomeNode: 'quarantine',
+        outcomePath: 'active-4-quarantine',
+        slackPath: 'active-quarantine-slack',
+        quarantineTag: 'DATA QUALITY REJECTION',
+        quarantineColor: '#e11d48',
+        quarantineBadgeBg: '#ffe4e6',
+        quarantineLines: [
+          'Non-numeric well value (#ERR)',
+          'blocked before LIMS ingestion;',
+          'raw file + diagnostic saved.'
+        ],
+        steps: [
+          {
+            node: 'reader',
+            path: null,
+            packetColor: '#0284c7',
+            title: 'Benchtop Plate Reader Exports Rerun File',
+            desc: 'An instrument rerun produces a text export containing a corrupted sensor reading ("#ERR") in well D07.'
+          },
+          {
+            node: 'watcher',
+            path: 'active-1-2',
+            packetColor: '#0284c7',
+            title: 'Local Edge Watcher Transfers File Intact',
+            desc: 'The edge watcher preserves the exact raw output from the instrument, computes its SHA-256 hash, and delivers it safely to the cloud landing zone.'
+          },
+          {
+            node: 'landing',
+            path: 'active-2-3',
+            packetColor: '#0284c7',
+            title: 'Cloud Landing Zone Triggers Validation Pipeline',
+            desc: 'Upon arrival of the .done marker, the cloud event router invokes the validation engine within seconds.'
+          },
+          {
+            node: 'engine',
+            path: 'active-3-4',
+            packetColor: '#e11d48',
+            title: 'Quality Gate Catches Non-Numeric "#ERR" Well',
+            desc: 'During schema and value validation, the engine flags well D07 as non-numeric ("#ERR") and halts ingestion so corrupted values never enter downstream analysis.'
+          },
+          {
+            node: 'quarantine',
+            secondaryNode: 'slack',
+            path: 'active-4-quarantine',
+            secondaryPath: 'active-quarantine-slack',
+            packetColor: '#e11d48',
+            title: 'Quarantined with Diagnostic Sidecar & Instant Slack Alert',
+            desc: 'The raw export and a plain-English error report are isolated in Error Quarantine, and an immediate alert notifies the lab team in Slack with the exact well coordinate.'
+          }
+        ]
+      },
+      duplicate: {
+        id: 'duplicate',
+        badgeText: 'Scenario 3 of 3 · Duplicate Re-Export',
+        accent: '#d97706',      // Amber
+        pillBg: 'bg-amber-50 text-amber-800 border-amber-200',
+        dotClass: 'bg-amber-500',
+        outcomeNode: 'quarantine',
+        outcomePath: 'active-4-quarantine',
+        slackPath: 'active-quarantine-slack',
+        quarantineTag: 'DUPLICATE PREVENTED',
+        quarantineColor: '#d97706',
+        quarantineBadgeBg: '#fef3c7',
+        quarantineLines: [
+          'Identical SHA-256 fingerprint',
+          'caught before double-loading;',
+          'audit trail & notice recorded.'
+        ],
+        steps: [
+          {
+            node: 'reader',
+            path: null,
+            packetColor: '#0284c7',
+            title: 'Analyst Accidentally Re-Exports Same Plate Run',
+            desc: 'A previously processed plate run is exported a second time under a new "_reexport" filename.'
+          },
+          {
+            node: 'watcher',
+            path: 'active-1-2',
+            packetColor: '#0284c7',
+            title: 'Local Edge Watcher Computes Identical SHA-256 Hash',
+            desc: 'Even though the filename changed, the edge watcher computes the exact same SHA-256 content fingerprint as the original run and uploads it.'
+          },
+          {
+            node: 'landing',
+            path: 'active-2-3',
+            packetColor: '#0284c7',
+            title: 'Cloud Landing Zone Triggers Deduplication Check',
+            desc: 'The landing zone receives the file and triggers the serverless engine automatically.'
+          },
+          {
+            node: 'engine',
+            path: 'active-3-4',
+            packetColor: '#d97706',
+            title: 'Engine Detects Matching SHA-256 in LIMS History',
+            desc: 'Before inserting any rows, the engine checks the cryptographic hash ledger and recognizes that this exact dataset was already loaded.'
+          },
+          {
+            node: 'quarantine',
+            secondaryNode: 'slack',
+            path: 'active-4-quarantine',
+            secondaryPath: 'active-quarantine-slack',
+            packetColor: '#d97706',
+            title: 'Duplicate Blocked & Warning Sent to Slack',
+            desc: 'Double-counting in the LIMS database is prevented, the duplicate copy is routed to quarantine with an audit note, and Slack alerts the team.'
+          }
+        ]
+      }
+    };
+
+    const SCENARIO_ORDER = ['valid', 'error', 'duplicate'];
+
+    // State
+    let mode = 'auto'; // 'auto' | 'valid' | 'error' | 'duplicate'
+    let currentScenarioKey = 'valid';
+    let currentStepIndex = 0;
+    let isPlaying = true;
+    let stepTimer = null;
+    let packetAnimFrame = null;
+
+    // DOM References
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const iconPause = document.getElementById('iconPause');
+    const iconPlay = document.getElementById('iconPlay');
+    const labelPlayPause = document.getElementById('labelPlayPause');
+    const btnStep = document.getElementById('btnStep');
+    const btnReplay = document.getElementById('btnReplay');
+    const scenarioTabs = document.querySelectorAll('.scenario-tab');
+
+    const scenarioBadge = document.getElementById('scenarioBadge');
+    const scenarioBadgeDot = document.getElementById('scenarioBadgeDot');
+    const scenarioBadgeText = document.getElementById('scenarioBadgeText');
+    const stepCounter = document.getElementById('stepCounter');
+
+    const captionStepPill = document.getElementById('captionStepPill');
+    const captionTitle = document.getElementById('captionTitle');
+    const captionDesc = document.getElementById('captionDesc');
+
+    const dataPacket = document.getElementById('dataPacket');
+    const packetHalo = document.getElementById('packetHalo');
+    const packetCore = document.getElementById('packetCore');
+
+    const ALL_NODES = ['reader', 'watcher', 'landing', 'engine', 'lims', 'quarantine', 'slack'];
+    const ALL_ACTIVE_PATHS = [
+      'active-1-2',
+      'active-2-3',
+      'active-3-4',
+      'active-4-lims',
+      'active-4-quarantine',
+      'active-lims-slack',
+      'active-quarantine-slack'
+    ];
+
+    // Animate a glowing packet along an SVG path element
+    function animatePacketAlongPath(pathId, color) {
+      if (packetAnimFrame) cancelAnimationFrame(packetAnimFrame);
+      const pathEl = document.getElementById(pathId);
+      if (!pathEl) {
+        dataPacket.setAttribute('opacity', '0');
+        return;
+      }
+
+      const totalLength = pathEl.getTotalLength();
+      packetHalo.setAttribute('fill', color);
+      packetCore.setAttribute('fill', color);
+      dataPacket.setAttribute('opacity', '1');
+
+      const duration = 900; // ms
+      const startTime = performance.now();
+
+      function tick(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Ease-in-out cubic
+        const eased = progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+        const pt = pathEl.getPointAtLength(eased * totalLength);
+        dataPacket.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+
+        if (progress < 1) {
+          packetAnimFrame = requestAnimationFrame(tick);
+        } else {
+          // Fade packet smoothly once docked at destination
+          setTimeout(() => {
+            if (progress >= 1) dataPacket.setAttribute('opacity', '0');
+          }, 250);
+        }
+      }
+
+      packetAnimFrame = requestAnimationFrame(tick);
+    }
+
+    // Reset all visual highlights on nodes and connectors
+    function clearHighlights() {
+      ALL_NODES.forEach((n) => {
+        const card = document.getElementById(`card-${n}`);
+        const pulse = document.getElementById(`pulse-${n}`);
+        if (card) {
+          card.setAttribute('stroke', '#cbd5e1');
+          card.setAttribute('stroke-width', '1.5');
+          card.setAttribute('fill', '#ffffff');
+        }
+        if (pulse) {
+          pulse.setAttribute('opacity', '0');
+          pulse.classList.remove('pulse-outline');
+        }
+      });
+
+      ALL_ACTIVE_PATHS.forEach((p) => {
+        const el = document.getElementById(p);
+        if (el) {
+          el.setAttribute('opacity', '0');
+          el.classList.remove('path-active');
+        }
+      });
+    }
+
+    function highlightNode(nodeKey, color) {
+      const card = document.getElementById(`card-${nodeKey}`);
+      const pulse = document.getElementById(`pulse-${nodeKey}`);
+      if (card) {
+        card.setAttribute('stroke', color);
+        card.setAttribute('stroke-width', '2.5');
+      }
+      if (pulse) {
+        pulse.setAttribute('stroke', color);
+        pulse.setAttribute('opacity', '0.75');
+        pulse.classList.add('pulse-outline');
+      }
+    }
+
+    function activatePath(pathId, color) {
+      const el = document.getElementById(pathId);
+      if (!el) return;
+      el.setAttribute('stroke', color);
+      el.setAttribute('opacity', '1');
+      el.classList.add('path-active');
+    }
+
+    // Update Quarantine card styling to reflect Red (#ERR) vs Amber (Duplicate)
+    function updateQuarantineCardTheme(scenario) {
+      const tag = document.getElementById('tag-quarantine');
+      const badgeBg = document.getElementById('badgeBg-quarantine');
+      const badgeIcon = document.getElementById('badgeIcon-quarantine');
+      const lblFail = document.getElementById('lblBranchFail');
+
+      const qColor = scenario.quarantineColor || '#e11d48';
+      const qBg = scenario.quarantineBadgeBg || '#ffe4e6';
+      const qTag = scenario.quarantineTag || 'BLOCKED OUTCOME';
+      const lines = scenario.quarantineLines || [
+        'Prevents bad or duplicate data',
+        'from corrupting LIMS tables;',
+        'saves raw file + error report.'
+      ];
+
+      tag.textContent = qTag;
+      tag.setAttribute('fill', qColor);
+      badgeBg.setAttribute('fill', qBg);
+      badgeIcon.setAttribute('stroke', qColor);
+      lblFail.setAttribute('fill', scenario.id === 'valid' ? '#94a3b8' : qColor);
+
+      document.getElementById('qLine1').textContent = lines[0];
+      document.getElementById('qLine2').textContent = lines[1];
+      document.getElementById('qLine3').textContent = lines[2];
+
+      // Update Slack card preview lines for the active scenario
+      const slack1 = document.getElementById('slackLine1');
+      const slack2 = document.getElementById('slackLine2');
+      if (scenario.id === 'valid') {
+        slack1.textContent = 'Posts confirmation: "Loaded 384';
+        slack2.textContent = 'wells from plate run to LIMS."';
+      } else if (scenario.id === 'error') {
+        slack1.textContent = 'Alerts team: "Rejected run —';
+        slack2.textContent = 'non-numeric #ERR in well D07."';
+      } else {
+        slack1.textContent = 'Warns team: "Duplicate file';
+        slack2.textContent = 'skipped (matching SHA-256)."';
+      }
+    }
+
+    // Render current scenario + step
+    function renderState() {
+      const scenario = SCENARIOS[currentScenarioKey];
+      const step = scenario.steps[currentStepIndex];
+
+      // Update Scenario Badge
+      scenarioBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${scenario.pillBg}`;
+      scenarioBadgeDot.className = `w-1.5 h-1.5 rounded-full ${scenario.dotClass}`;
+      scenarioBadgeText.textContent = scenario.badgeText;
+      stepCounter.textContent = `Step ${currentStepIndex + 1} / ${scenario.steps.length}`;
+
+      updateQuarantineCardTheme(scenario);
+      clearHighlights();
+
+      // Highlight primary node
+      highlightNode(step.node, step.packetColor);
+
+      // Highlight secondary node on final step (Slack alert)
+      if (step.secondaryNode) {
+        highlightNode(step.secondaryNode, step.packetColor);
+      }
+
+      // Activate connector path(s) & animate packet
+      if (step.path) {
+        activatePath(step.path, step.packetColor);
+        animatePacketAlongPath(step.path, step.packetColor);
+      } else {
+        dataPacket.setAttribute('opacity', '0');
+      }
+
+      if (step.secondaryPath) {
+        activatePath(step.secondaryPath, step.packetColor);
+      }
+
+      // Update Footer Caption
+      captionStepPill.textContent = `STEP ${currentStepIndex + 1}`;
+      if (currentStepIndex === 4) {
+        if (scenario.id === 'valid') {
+          captionStepPill.className = 'mt-0.5 shrink-0 inline-flex items-center justify-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800';
+        } else if (scenario.id === 'error') {
+          captionStepPill.className = 'mt-0.5 shrink-0 inline-flex items-center justify-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-rose-100 text-rose-800';
+        } else {
+          captionStepPill.className = 'mt-0.5 shrink-0 inline-flex items-center justify-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800';
+        }
+      } else {
+        captionStepPill.className = 'mt-0.5 shrink-0 inline-flex items-center justify-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-100 text-sky-800';
+      }
+
+      captionTitle.textContent = step.title;
+      captionDesc.textContent = step.desc;
+
+      // Update Progress Dots
+      for (let i = 0; i < 5; i++) {
+        const dot = document.getElementById(`dot-${i}`);
+        if (i === currentStepIndex) {
+          dot.className = 'w-5 h-2.5 rounded-full bg-slate-900 transition-all';
+        } else if (i < currentStepIndex) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 transition-all';
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-200 transition-all';
+        }
+      }
+    }
+
+    function advanceStep() {
+      const scenario = SCENARIOS[currentScenarioKey];
+      if (currentStepIndex < scenario.steps.length - 1) {
+        currentStepIndex++;
+      } else {
+        currentStepIndex = 0;
+        if (mode === 'auto') {
+          const nextIdx = (SCENARIO_ORDER.indexOf(currentScenarioKey) + 1) % SCENARIO_ORDER.length;
+          currentScenarioKey = SCENARIO_ORDER[nextIdx];
+        }
+      }
+      renderState();
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      isPlaying = true;
+      iconPause.classList.remove('hidden');
+      iconPlay.classList.add('hidden');
+      labelPlayPause.textContent = 'Pause';
+      stepTimer = setInterval(advanceStep, 3400);
+    }
+
+    function stopAutoPlay() {
+      isPlaying = false;
+      iconPause.classList.add('hidden');
+      iconPlay.classList.remove('hidden');
+      labelPlayPause.textContent = 'Play';
+      if (stepTimer) {
+        clearInterval(stepTimer);
+        stepTimer = null;
+      }
+    }
+
+    // Event Listeners: Playback Controls
+    btnPlayPause.addEventListener('click', () => {
+      if (isPlaying) {
+        stopAutoPlay();
+      } else {
+        startAutoPlay();
+      }
+    });
+
+    btnStep.addEventListener('click', () => {
+      stopAutoPlay();
+      advanceStep();
+    });
+
+    btnReplay.addEventListener('click', () => {
+      currentStepIndex = 0;
+      if (mode === 'auto') {
+        currentScenarioKey = 'valid';
+      }
+      renderState();
+      startAutoPlay();
+    });
+
+    // Event Listeners: Scenario Tabs
+    scenarioTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const selected = tab.getAttribute('data-scenario');
+        mode = selected;
+
+        // Update Tab Styling
+        scenarioTabs.forEach((t) => {
+          t.className = 'scenario-tab flex-1 min-w-[170px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100';
+        });
+        tab.className = 'scenario-tab flex-1 min-w-[170px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-slate-900 text-white shadow-sm';
+
+        currentStepIndex = 0;
+        currentScenarioKey = selected === 'auto' ? 'valid' : selected;
+        renderState();
+        startAutoPlay();
+      });
+    });
+
+    // Event Listeners: Clickable SVG Nodes for Direct Stage Inspection
+    document.querySelectorAll('.node-group').forEach((nodeEl) => {
+      nodeEl.addEventListener('click', () => {
+        const clickedNode = nodeEl.getAttribute('data-node');
+        stopAutoPlay();
+
+        if (clickedNode === 'reader') currentStepIndex = 0;
+        else if (clickedNode === 'watcher') currentStepIndex = 1;
+        else if (clickedNode === 'landing') currentStepIndex = 2;
+        else if (clickedNode === 'engine') currentStepIndex = 3;
+        else if (clickedNode === 'lims') {
+          if (currentScenarioKey !== 'valid') {
+            currentScenarioKey = 'valid';
+          }
+          currentStepIndex = 4;
+        } else if (clickedNode === 'quarantine') {
+          if (currentScenarioKey === 'valid') {
+            currentScenarioKey = 'error';
+          }
+          currentStepIndex = 4;
+        } else if (clickedNode === 'slack') {
+          currentStepIndex = 4;
+        }
+
+        renderState();
+      });
+    });
+
+    // Initialize on load
+    window.addEventListener('load', () => {
+      renderState();
+      startAutoPlay();
+    });
+  </script>
+</body>
+</html>

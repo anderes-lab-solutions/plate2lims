@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>plate2lims — Zero-Touch Instrument-to-LIMS Automation | Anderes Lab Solutions</title>
+  <style>
+    /* Reset & Base Typography (100% self-contained, zero external CDN dependencies) */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-dark: #0f172a;
+      --bg-dark-elevated: #1e293b;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --text-on-dark: #f8fafc;
+      --text-on-dark-sub: #cbd5e1;
+      --border-light: #cbd5e1;
+      --border-subtle: #e2e8f0;
+      --sky: #0284c7;
+      --sky-light: #e0f2fe;
+      --emerald: #059669;
+      --emerald-light: #d1fae5;
+      --rose: #e11d48;
+      --rose-light: #ffe4e6;
+      --amber: #d97706;
+      --amber-light: #fef3c7;
+      --indigo: #4f46e5;
+      --indigo-light: #eef2ff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-size: 15px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    /* Header & Navigation */
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .topbar-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--bg-dark);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 19px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .brand-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Deck Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      border: 1px solid var(--border-light);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .btn-primary {
+      background: var(--sky);
+      border-color: var(--sky);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #0369a1;
+      border-color: #0369a1;
+    }
+
+    .btn-dark {
+      background: var(--bg-dark);
+      border-color: var(--bg-dark);
+      color: #ffffff;
+    }
+
+    .btn-dark:hover {
+      background: #1e293b;
+    }
+
+    .nav-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-light);
+      border-radius: 9px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .nav-group button {
+      border: none;
+      background: transparent;
+      padding: 7px 13px;
+      cursor: pointer;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .nav-group button:hover {
+      background: #f1f5f9;
+    }
+
+    .nav-counter {
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      border-left: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    /* 6-Chapter Progress Stepper */
+    .stepper {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 0 24px 12px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+    }
+
+    .chapter-tab {
+      border: none;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .chapter-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      transition: background 0.2s ease;
+    }
+
+    .chapter-tab.done .chapter-bar {
+      background: var(--sky);
+    }
+
+    .chapter-tab.active .chapter-bar {
+      background: var(--bg-dark);
+    }
+
+    .chapter-title {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chapter-tab.active .chapter-title {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    /* Pop-Up Next Section Pill (Top-Right Below White Header Bar) */
+    .next-popup-wrap {
+      max-width: 1420px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    .next-popup {
+      position: absolute;
+      top: 10px;
+      right: 24px;
+      background: var(--bg-dark);
+      color: #ffffff;
+      border: 1.5px solid #38bdf8;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.15s ease;
+    }
+
+    .next-popup.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .next-popup:hover {
+      background: #1e293b;
+      transform: translateY(1px);
+    }
+
+    .next-popup-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Main Slide Container */
+    .viewport {
+      max-width: 1420px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 22px 24px 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+    }
+
+    .slide-panel {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+      opacity: 1;
+    }
+
+    .slide-panel.active {
+      display: flex;
+    }
+
+    .slide-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      padding-right: 220px;
+    }
+
+    .eyebrow {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--sky);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .slide-h1 {
+      font-size: clamp(23px, 2.7vw, 31px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .slide-lead {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      max-width: 560px;
+    }
+
+    /* Grid Helpers */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+
+    .col-7 { grid-column: span 7; }
+    .col-6 { grid-column: span 6; }
+    .col-5 { grid-column: span 5; }
+
+    /* Cards & High-Contrast Dark Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .card-dark {
+      background: var(--bg-dark);
+      color: var(--text-on-dark);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    }
+
+    .card-dark h2, .card-dark h3, .card-dark strong {
+      color: #ffffff;
+    }
+
+    .card-dark p, .card-dark li {
+      color: var(--text-on-dark-sub);
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .badge-rose { background: var(--rose-light); color: #9f1239; border: 1px solid #fecdd3; }
+    .badge-emerald { background: var(--emerald-light); color: #065f46; border: 1px solid #a7f3d0; }
+    .badge-sky { background: var(--sky-light); color: #0369a1; border: 1px solid #bae6fd; }
+    .badge-amber { background: var(--amber-light); color: #92400e; border: 1px solid #fde68a; }
+    .badge-indigo { background: var(--indigo-light); color: #3730a3; border: 1px solid #c7d2fe; }
+
+    /* Step Lists */
+    .flow-steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 10px 0 0;
+    }
+
+    .flow-steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      font-size: 14px;
+      padding: 9px 12px;
+      border-radius: 10px;
+    }
+
+    .step-num {
+      width: 23px;
+      height: 23px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* Calm, Non-Overlapping SVG Flow Animations */
+    @keyframes dashMoveSlow {
+      to { stroke-dashoffset: -32; }
+    }
+    @keyframes dashMoveFast {
+      to { stroke-dashoffset: -24; }
+    }
+    .svg-flow-slow {
+      stroke-dasharray: 8 8;
+      animation: dashMoveSlow 2.6s linear infinite;
+    }
+    .svg-flow {
+      stroke-dasharray: 6 6;
+      animation: dashMoveFast 1.4s linear infinite;
+    }
+
+    /* 384-Well Plate Visualizer (Single & Side-by-Side Dual Plate) */
+    .plate-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      padding: 14px 16px;
+    }
+
+    .plates-stage {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .plates-stage.dual-mode {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .plate-box {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 8px 9px;
+    }
+
+    .plate-box.box-valid {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .plate-box.box-error {
+      border-color: rgba(244, 63, 94, 0.55);
+    }
+
+    .plate-box.box-dupe {
+      border-color: rgba(245, 158, 11, 0.65);
+    }
+
+    .plate-box-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      margin-bottom: 5px;
+      gap: 4px;
+    }
+
+    .plate-grid-wrap {
+      display: grid;
+      grid-template-columns: 15px repeat(24, 1fr);
+      gap: 2.5px;
+      align-items: center;
+    }
+
+    .plates-stage.dual-mode .plate-grid-wrap {
+      grid-template-columns: 12px repeat(24, 1fr);
+      gap: 1.5px;
+    }
+
+    .plate-col-hdr {
+      font-size: 8px;
+      font-family: monospace;
+      color: #64748b;
+      text-align: center;
+      line-height: 1;
+    }
+
+    .plate-row-hdr {
+      font-size: 8.5px;
+      font-family: monospace;
+      font-weight: 700;
+      color: #94a3b8;
+      text-align: right;
+      padding-right: 2px;
+      line-height: 1;
+    }
+
+    .plates-stage.dual-mode .plate-row-hdr,
+    .plates-stage.dual-mode .plate-col-hdr {
+      font-size: 7px;
+    }
+
+    .well-dot {
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background: #10b981;
+      opacity: 0.88;
+      cursor: crosshair;
+      transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .well-dot:hover {
+      transform: scale(1.65);
+      z-index: 6;
+      position: relative;
+    }
+
+    .well-dot.state-dupe {
+      background: #f59e0b;
+      opacity: 0.82;
+    }
+
+    @keyframes pulseErrWell {
+      0%, 100% { transform: scale(1.3); box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.65); }
+      50% { transform: scale(1.65); box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.25); }
+    }
+
+    .well-dot.state-err {
+      background: #f43f5e;
+      opacity: 1;
+      z-index: 5;
+      position: relative;
+      animation: pulseErrWell 1.4s ease-in-out infinite;
+    }
+
+    /* Section 4 Cycle Bar */
+    .cycle-bar-track {
+      height: 3px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .cycle-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--sky);
+      transition: width 0.1s linear;
+    }
+
+    /* Slack Dark Mockup */
+    .slack-shell {
+      background: #1A1D21;
+      color: #E8E8E8;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+    }
+
+    .slack-topbar {
+      background: #121417;
+      padding: 11px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .slack-msg {
+      padding: 11px 13px;
+      border-radius: 9px;
+      border-left: 4px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 13px;
+      line-height: 1.52;
+      color: #D1D2D3;
+      transition: all 0.2s ease;
+    }
+
+    .slack-msg.active-valid {
+      border-left-color: #10b981;
+      background: rgba(16, 185, 129, 0.15);
+      color: #ffffff;
+    }
+
+    .slack-msg.active-error {
+      border-left-color: #f43f5e;
+      background: rgba(244, 63, 94, 0.15);
+      color: #ffffff;
+    }
+
+    .slack-msg.active-dupe {
+      border-left-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.15);
+      color: #ffffff;
+    }
+
+    .slack-btn {
+      width: 100%;
+      text-align: left;
+      background: #ffffff;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 11px 15px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .slack-btn:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .slack-btn.selected-valid {
+      border: 2px solid var(--emerald);
+      background: #ecfdf5;
+    }
+
+    .slack-btn.selected-error {
+      border: 2px solid var(--rose);
+      background: #fff1f2;
+    }
+
+    .slack-btn.selected-dupe {
+      border: 2px solid var(--amber);
+      background: #fffbeb;
+    }
+
+    /* Footer */
+    .footerbar {
+      max-width: 1420px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px 24px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    kbd {
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11.5px;
+      color: #334155;
+    }
+
+    @media (max-width: 1024px) {
+      .slide-header {
+        padding-right: 0;
+      }
+      .next-popup {
+        position: static;
+        margin-top: 10px;
+      }
+      .grid-2, .grid-3, .grid-4, .grid-12, .plates-stage.dual-mode {
+        grid-template-columns: 1fr;
+      }
+      .col-7, .col-6, .col-5 {
+        grid-column: span 1;
+      }
+      .stepper {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== TOP NAVIGATION HEADER ==================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">p2L</div>
+        <div>
+          <div class="brand-title">
+            <span>plate2lims</span>
+            <span class="brand-pill">Anderes Lab Solutions</span>
+          </div>
+          <div class="brand-sub">Zero-Touch Instrument-to-LIMS Automation</div>
+        </div>
+      </div>
+
+      <!-- Deck Controls (Replay in top bar, Auto-Play OFF by default) -->
+      <div class="controls">
+        <button type="button" id="btnReplayTop" class="btn" title="Restart from Chapter 1">
+          <span>&#8634; Replay</span>
+        </button>
+        <button type="button" id="btnAutoPlay" class="btn">
+          <span id="autoDot" style="width:9px;height:9px;border-radius:50%;background:#94a3b8;display:inline-block;"></span>
+          <span id="autoLabel">Auto-Play: Off</span>
+        </button>
+        <div class="nav-group">
+          <button type="button" id="btnPrev" title="Previous Chapter">&larr;</button>
+          <span id="slideIndicator" class="nav-counter">1 / 6</span>
+          <button type="button" id="btnNext" title="Next Chapter">&rarr;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6-Chapter Progress Bar -->
+    <nav class="stepper" aria-label="Presentation Chapters">
+      <button type="button" class="chapter-tab active" data-slide="0">
+        <div class="chapter-bar"></div>
+        <span class="chapter-title">1. The Bottleneck</span>
+      </button>
+      <button type="button" class="chapter-tab" data-slide="1">
+        <div class="chapter-bar"></div>
+        <span class="chapter-title">2. 5-Min Reader Install</span>
+      </button>
+      <button type="button" class="chapter-tab" data-slide="2">
+        <div class="chapter-bar"></div>
+        <span class="chapter-title">3. Client-Owned Cloud</span>
+      </button>
+      <button type="button" class="chapter-tab" data-slide="3">
+        <div class="chapter-bar"></div>
+        <span class="chapter-title">4. Slack Guardrails</span>
+      </button>
+      <button type="button" class="chapter-tab" data-slide="4">
+        <div class="chapter-bar"></div>
+        <span class="chapter-title">5. Instrument Fit</span>
+      </button>
+      <button type="button" class="chapter-tab" data-slide="5">
+        <div class="chapter-bar"></div>
+        <span class="chapter-title">6. 3-Week Rollout</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- ==================== POP-UP NEXT SECTION PILL (TOP RIGHT BELOW HEADER) ==================== -->
+  <div class="next-popup-wrap">
+    <button type="button" id="nextPopupBtn" class="next-popup" aria-label="Advance to Next Section">
+      <span class="next-popup-tag" id="nextPopupTag">Next</span>
+      <span id="nextPopupLabel">2. 5-Min Reader Install</span>
+      <span>&rarr;</span>
+    </button>
+  </div>
+
+  <!-- ==================== MAIN SLIDE VIEWPORT ==================== -->
+  <main class="viewport">
+
+    <!-- ================================================================= -->
+    <!-- SLIDE 1: THE BOTTLENECK (VISUAL FLOW + LARGER READABLE COPY)      -->
+    <!-- ================================================================= -->
+    <section id="slide-0" class="slide-panel active">
+      <div class="slide-header">
+        <div>
+          <span class="eyebrow">Chapter 01 &middot; The Lab Data Bottleneck</span>
+          <h1 class="slide-h1">Stop Moving Assay Data by USB Stick and Copy-Paste</h1>
+        </div>
+        <p class="slide-lead">
+          Bridge standalone benchtop readers to your ELN/LIMS automatically—without altering vendor software or risking silent spreadsheet errors.
+        </p>
+      </div>
+
+      <!-- Dedicated Visual Flow Comparison (Slow, Calm Animation in Pure Gaps — Never Over Text) -->
+      <div class="card" style="padding:16px 20px;">
+        <svg viewBox="0 0 1220 184" style="width:100%;height:auto;display:block;">
+          <defs>
+            <marker id="arrRose1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#e11d48" />
+            </marker>
+            <marker id="arrEmerald1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#059669" />
+            </marker>
+          </defs>
+
+          <!-- ROW 1: MANUAL RELAY -->
+          <rect x="6" y="10" width="152" height="62" rx="10" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5" />
+          <text x="82" y="36" text-anchor="middle" font-size="12" font-weight="800" fill="#9f1239">MANUAL RELAY</text>
+          <text x="82" y="55" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e11d48">~25–45 min / run</text>
+
+          <rect x="180" y="12" width="194" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="277" y="37" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">1. Isolated Reader PC</text>
+          <text x="277" y="56" text-anchor="middle" font-size="11" fill="#475569">Local CSV sits on bench</text>
+
+          <line x1="376" y1="41" x2="436" y2="41" stroke="#e11d48" stroke-width="2.4" class="svg-flow-slow" marker-end="url(#arrRose1)" />
+
+          <rect x="442" y="12" width="214" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="549" y="37" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">2. USB / Shared Drive</text>
+          <text x="549" y="56" text-anchor="middle" font-size="11" fill="#475569">Renamed or misplaced files</text>
+
+          <line x1="658" y1="41" x2="718" y2="41" stroke="#e11d48" stroke-width="2.4" class="svg-flow-slow" marker-end="url(#arrRose1)" />
+
+          <rect x="724" y="12" width="214" height="58" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="831" y="37" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">3. Manual Excel Cleanup</text>
+          <text x="831" y="56" text-anchor="middle" font-size="11" fill="#475569">Hand-joining 384-well maps</text>
+
+          <line x1="940" y1="41" x2="998" y2="41" stroke="#e11d48" stroke-width="2.4" class="svg-flow-slow" marker-end="url(#arrRose1)" />
+
+          <rect x="1004" y="12" width="210" height="58" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.5" />
+          <text x="1109" y="37" text-anchor="middle" font-size="12.5" font-weight="800" fill="#9f1239">4. Risky LIMS Upload</text>
+          <text x="1109" y="56" text-anchor="middle" font-size="11" fill="#be123c">#ERR &amp; duplicates slip in</text>
+
+          <!-- Divider -->
+          <line x1="6" y1="92" x2="1214" y2="92" stroke="#e2e8f0" stroke-width="1.2" />
+
+          <!-- ROW 2: PLATE2LIMS AUTOMATED PIPELINE -->
+          <rect x="6" y="108" width="152" height="62" rx="10" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5" />
+          <text x="82" y="134" text-anchor="middle" font-size="12" font-weight="800" fill="#065f46">PLATE2LIMS</text>
+          <text x="82" y="153" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">&lt; 5 seconds total</text>
+
+          <rect x="180" y="110" width="194" height="58" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+          <text x="277" y="135" text-anchor="middle" font-size="12.5" font-weight="700" fill="#f8fafc">1. Click Export Once</text>
+          <text x="277" y="154" text-anchor="middle" font-size="11" fill="#94a3b8">Zero vendor app changes</text>
+
+          <line x1="376" y1="139" x2="436" y2="139" stroke="#059669" stroke-width="2.5" class="svg-flow-slow" marker-end="url(#arrEmerald1)" />
+
+          <rect x="442" y="110" width="214" height="58" rx="10" fill="#0f172a" stroke="#0284c7" stroke-width="1.5" />
+          <text x="549" y="135" text-anchor="middle" font-size="12.5" font-weight="700" fill="#38bdf8">2. Edge Watcher Push</text>
+          <text x="549" y="154" text-anchor="middle" font-size="11" fill="#cbd5e1">SHA-256 hash + HTTPS upload</text>
+
+          <line x1="658" y1="139" x2="718" y2="139" stroke="#059669" stroke-width="2.5" class="svg-flow-slow" marker-end="url(#arrEmerald1)" />
+
+          <rect x="724" y="110" width="214" height="58" rx="10" fill="#0f172a" stroke="#0284c7" stroke-width="1.5" />
+          <text x="831" y="135" text-anchor="middle" font-size="12.5" font-weight="700" fill="#38bdf8">3. Cloud QC &amp; Join</text>
+          <text x="831" y="154" text-anchor="middle" font-size="11" fill="#cbd5e1">Blocks #ERR &amp; duplicates</text>
+
+          <line x1="940" y1="139" x2="998" y2="139" stroke="#059669" stroke-width="2.5" class="svg-flow-slow" marker-end="url(#arrEmerald1)" />
+
+          <rect x="1004" y="110" width="210" height="58" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="1.5" />
+          <text x="1109" y="135" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">4. Clean LIMS + Slack</text>
+          <text x="1109" y="154" text-anchor="middle" font-size="11" fill="#a7f3d0">Archived &amp; team notified</text>
+        </svg>
+      </div>
+
+      <!-- Concise Side-by-Side Summary -->
+      <div class="grid-2">
+        <div class="card-dark" style="border-color:#be123c;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="badge badge-rose">&times; Why Manual Breaks at Scale</span>
+            <span class="mono" style="font-size:12px;color:#fda4af;font-weight:700;">Hidden rework &amp; drift</span>
+          </div>
+          <ul class="flow-steps">
+            <li style="background:rgba(244,63,94,0.12);border:1px solid rgba(253,164,175,0.25);">
+              <span class="step-num" style="background:#e11d48;color:#ffffff;">1</span>
+              <span style="color:#f8fafc;"><strong>Lost lineage:</strong> Manual renames (<code style="color:#fda4af;">run_final_v2.csv</code>) break traceability to raw reader exports.</span>
+            </li>
+            <li style="background:rgba(244,63,94,0.12);border:1px solid rgba(253,164,175,0.25);">
+              <span class="step-num" style="background:#e11d48;color:#ffffff;">2</span>
+              <span style="color:#f8fafc;"><strong>Silent bad wells:</strong> Uncaught <code style="color:#fda4af;">#ERR</code> cells or accidental double-uploads corrupt IC50 curves.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="card-dark" style="border-color:#059669;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="badge badge-emerald">&check; What plate2lims Guarantees</span>
+            <span class="mono" style="font-size:12px;color:#6ee7b7;font-weight:700;">Zero-touch &amp; auditable</span>
+          </div>
+          <ul class="flow-steps">
+            <li style="background:rgba(16,185,129,0.12);border:1px solid rgba(110,231,183,0.25);">
+              <span class="step-num" style="background:#059669;color:#ffffff;">1</span>
+              <span style="color:#f8fafc;"><strong>Bit-exact provenance:</strong> Every file is SHA-256 hashed at the bench and archived read-only.</span>
+            </li>
+            <li style="background:rgba(16,185,129,0.12);border:1px solid rgba(110,231,183,0.25);">
+              <span class="step-num" style="background:#059669;color:#ffffff;">2</span>
+              <span style="color:#f8fafc;"><strong>Instant Slack guardrails:</strong> Scientists get load receipts or exact well-error alerts in seconds.</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 3 Role Value Cards -->
+      <div class="grid-3">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--sky);">Bench Scientists</span>
+            <span class="badge badge-sky">Zero Extra Clicks</span>
+          </div>
+          <h3 style="font-size:16px;font-weight:800;margin-bottom:4px;">Export &amp; Walk Away</h3>
+          <p style="font-size:13.5px;color:var(--text-secondary);">
+            Keep your exact reader workflow. Get a Slack confirmation in seconds—or an alert while plates are still fresh.
+          </p>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--indigo);">Lab Data Managers</span>
+            <span class="badge badge-indigo">Audit-Ready Lineage</span>
+          </div>
+          <h3 style="font-size:16px;font-weight:800;margin-bottom:4px;">Clean Schema, Every Run</h3>
+          <p style="font-size:13.5px;color:var(--text-secondary);">
+            Auto-joined to compound/dose plate maps, screened for <code style="color:#0f172a;">#ERR</code> wells, and deduplicated by SHA-256.
+          </p>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--emerald);">Biotech IT &amp; Leadership</span>
+            <span class="badge badge-emerald">100% Client-Owned</span>
+          </div>
+          <h3 style="font-size:16px;font-weight:800;margin-bottom:4px;">No SaaS Lock-In or Idle Spend</h3>
+          <p style="font-size:13.5px;color:var(--text-secondary);">
+            Runs inside your own GCP/AWS tenancy with outbound-only HTTPS, scoped IAM, and ~$0/mo idle cost.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SLIDE 2: 5-MINUTE INSTALL & AIR-GAPPED / OFFLINE WORKAROUNDS      -->
+    <!-- ================================================================= -->
+    <section id="slide-1" class="slide-panel">
+      <div class="slide-header">
+        <div>
+          <span class="eyebrow">Chapter 02 &middot; Non-Invasive Edge Setup</span>
+          <h1 class="slide-h1">What Actually Goes on the Instrument PC (5-Minute Install)</h1>
+        </div>
+        <button type="button" id="btnSimReader" class="btn btn-primary">
+          <span>&#9654; Simulate Reader Export</span>
+        </button>
+      </div>
+
+      <div class="grid-12">
+        <!-- Left 7 Cols: Edge Architecture + Interactive Simulation -->
+        <div class="col-7 card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong style="font-size:15.5px;">3 Lightweight Artifacts in <code style="color:var(--sky);">C:\plate2lims\</code></strong>
+              <span style="font-size:13px;color:var(--text-muted);display:block;">Zero driver hooks, zero registry edits, zero inbound firewall ports</span>
+            </div>
+            <span id="simStatusBadge" class="badge badge-sky">Ready &middot; Watching outbox/</span>
+          </div>
+
+          <!-- Interactive Edge SVG -->
+          <div style="background:#f8fafc;border:1px solid var(--border-subtle);border-radius:12px;padding:10px;">
+            <svg viewBox="0 0 640 220" style="width:100%;height:auto;display:block;">
+              <defs>
+                <marker id="arrSky2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                  <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#0284c7" />
+                </marker>
+              </defs>
+
+              <!-- PC Frame -->
+              <rect x="6" y="6" width="450" height="208" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+              <text x="18" y="25" font-size="10.5" font-weight="800" fill="#475569" letter-spacing="0.05em">INSTRUMENT PC (WINDOWS 10/11 OR MACOS)</text>
+
+              <!-- Reader App -->
+              <g transform="translate(18, 36)">
+                <rect width="180" height="68" rx="9" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+                <text x="12" y="22" font-size="11.5" font-weight="700" fill="#0f172a">Vendor Reader Software</text>
+                <text x="12" y="39" font-size="10" fill="#475569">Untouched OEM acquisition app</text>
+                <text x="12" y="55" font-size="10" font-weight="700" fill="#059669">Writes CSV/TXT to outbox/</text>
+              </g>
+
+              <path d="M 108 104 L 108 126" stroke="#0284c7" stroke-width="2" class="svg-flow" marker-end="url(#arrSky2)" />
+
+              <!-- Outbox -->
+              <g transform="translate(18, 130)">
+                <rect id="rectOutbox" width="180" height="70" rx="9" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.5" />
+                <text x="12" y="21" font-size="11" font-weight="700" fill="#0369a1">1. Watched Outbox Folder</text>
+                <text id="txtOutboxFile" x="12" y="39" font-size="10" font-family="monospace" fill="#0f172a">CTG_PLT-000101.csv</text>
+                <text id="txtOutboxState" x="12" y="56" font-size="9.5" font-weight="700" fill="#0284c7">settle_seconds stability check</text>
+              </g>
+
+              <path d="M 198 165 L 244 165" stroke="#0284c7" stroke-width="2" class="svg-flow" marker-end="url(#arrSky2)" />
+
+              <!-- Watcher Binary -->
+              <g transform="translate(248, 36)">
+                <rect id="rectWatcher" width="194" height="164" rx="11" fill="#0f172a" stroke="#0284c7" stroke-width="2" />
+                <text x="12" y="23" font-size="11" font-weight="800" fill="#38bdf8">plate2lims-watcher.exe (~20MB)</text>
+                <text x="12" y="44" font-size="10" fill="#e2e8f0">Standalone single-file binary</text>
+                <text x="12" y="60" font-size="10" fill="#94a3b8">(No system Python/pip needed)</text>
+                <line x1="12" y1="71" x2="182" y2="71" stroke="#334155" stroke-width="1" />
+                <text x="12" y="89" font-size="10" font-weight="700" fill="#f8fafc">2. Lock Check + SHA-256 Hash</text>
+                <text x="12" y="105" font-size="9.5" font-family="monospace" fill="#7dd3fc">sha256: 8e792a546838...</text>
+                <text id="txtSentState" x="12" y="128" font-size="10" font-weight="700" fill="#6ee7b7">3. Moves copy &rarr; sent/</text>
+                <text x="12" y="145" font-size="9.5" font-family="monospace" fill="#cbd5e1">Logs to transfer_log.csv</text>
+              </g>
+
+              <!-- Outbound HTTPS -->
+              <path d="M 442 118 L 492 118" stroke="#059669" stroke-width="2.5" class="svg-flow" marker-end="url(#arrSky2)" />
+              <text x="467" y="103" text-anchor="middle" font-size="9.5" font-weight="800" fill="#059669">HTTPS</text>
+              <text x="467" y="133" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">+ .done</text>
+
+              <!-- Cloud Landing -->
+              <g transform="translate(496, 48)">
+                <rect width="136" height="140" rx="11" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.8" />
+                <text x="68" y="29" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">Client Cloud</text>
+                <text x="68" y="45" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">Landing Bucket</text>
+                <text x="68" y="71" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#047857">incoming/run.csv</text>
+                <text x="68" y="87" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#047857">incoming/run.done</text>
+                <rect x="12" y="102" width="112" height="24" rx="6" fill="#d1fae5" />
+                <text x="68" y="117" text-anchor="middle" font-size="9" font-weight="800" fill="#065f46">Write-Only IAM Key</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- HONEST AIR-GAPPED / OFFLINE PC WORKAROUND CALLOUT -->
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:13px 16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+              <strong style="font-size:14px;color:#92400e;">What if the Instrument PC is Air-Gapped / Offline?</strong>
+              <span class="badge badge-amber">2 Proven Lab Workarounds</span>
+            </div>
+            <p style="font-size:13px;color:#78350f;line-height:1.5;">
+              If lab IT blocks internet access on an older Windows PC, we never force network changes:
+              <strong>(1) Internal SMB Drop Share:</strong> The PC saves over the local lab VLAN to <code style="color:#92400e;">\\lab-nas\instrument-drop\</code>, and one connected gateway VM sweeps it to the cloud.
+              <strong>(2) USB Gatekeeper Station:</strong> Scientists plug their USB stick into a single networked lab kiosk—<code style="color:#92400e;">watcher</code> still hashes, validates, deduplicates, and sends Slack receipts automatically.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: 12-line TOML Config + Local Audit Trail -->
+        <div class="col-5" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card-dark" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:9px;margin-bottom:12px;">
+                <span class="mono" style="font-size:13px;color:#f8fafc;font-weight:700;">C:\plate2lims\instrument.toml</span>
+                <span style="font-size:12px;font-weight:700;color:#38bdf8;background:#1e293b;padding:2px 9px;border-radius:6px;">12 lines total</span>
+              </div>
+              <pre class="mono" style="font-size:13px;line-height:1.6;color:#e2e8f0;overflow-x:auto;"><code><span style="color:#38bdf8;">[instrument]</span>
+id = <span style="color:#6ee7b7;">"READER-01"</span>
+outbox = <span style="color:#6ee7b7;">"C:/PlateReader/Outbox"</span>
+sent = <span style="color:#6ee7b7;">"C:/PlateReader/Sent"</span>
+transfer_log = <span style="color:#6ee7b7;">"C:/PlateReader/transfer_log.csv"</span>
+settle_seconds = <span style="color:#fcd34d;">5</span>
+
+<span style="color:#38bdf8;">[transfer]</span>
+mode = <span style="color:#6ee7b7;">"gcs"</span>  <span style="color:#94a3b8;"># or "sftp" / "local"</span>
+bucket = <span style="color:#6ee7b7;">"client-plate2lims-landing"</span>
+prefix = <span style="color:#6ee7b7;">"incoming"</span></code></pre>
+            </div>
+            <div style="border-top:1px solid #334155;padding-top:9px;margin-top:12px;display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;">
+              <span>Runs as Windows Service / Task</span>
+              <span style="color:#6ee7b7;font-weight:700;">Auto-retries on Wi-Fi drops</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+              <strong style="font-size:14px;">Local Chain-of-Custody Log (<code style="color:var(--sky);">transfer_log.csv</code>)</strong>
+              <span class="badge badge-emerald">21 CFR Part 11 Friendly</span>
+            </div>
+            <div class="mono" style="background:#f8fafc;border:1px solid var(--border-subtle);border-radius:8px;padding:9px 11px;font-size:11.5px;color:#334155;overflow-x:auto;">
+              <div style="color:#64748b;">timestamp_utc,instrument,file,sha256,status</div>
+              <div style="margin-top:4px;color:#0f172a;">2026-12-15T22:01:31Z,READER-01,CTG_PLT-000101.csv,8e792a546838...,SENT</div>
+              <div id="logRowSim" style="margin-top:4px;color:#059669;font-weight:700;display:none;">2026-12-15T22:05:12Z,READER-01,CTG_PLT-000102.csv,4f19c88b210a...,SENT</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SLIDE 3: CLIENT-OWNED CLOUD ARCHITECTURE                          -->
+    <!-- ================================================================= -->
+    <section id="slide-2" class="slide-panel">
+      <div class="slide-header">
+        <div>
+          <span class="eyebrow" style="color:var(--indigo);">Chapter 03 &middot; Security, Sovereignty &amp; Economics</span>
+          <h1 class="slide-h1">Deployed in Your Cloud. 100% Owned by Your Team.</h1>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-dark arch-pill" data-arch="sovereignty">IAM &amp; Data Sovereignty</button>
+          <button type="button" class="btn arch-pill" data-arch="serverless">Scale-to-Zero Cost</button>
+          <button type="button" class="btn arch-pill" data-arch="sinks">Pluggable LIMS Sinks</button>
+        </div>
+      </div>
+
+      <div class="card" style="border:2px dashed #818cf8;padding:18px 20px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+          <span style="background:#1e1b4b;color:#ffffff;padding:6px 13px;border-radius:8px;font-size:13px;font-weight:800;">
+            &#128274; YOUR GCP / AWS TENANCY &mdash; 100% Client-Owned Storage, IAM &amp; Secrets
+          </span>
+          <span style="font-size:13px;color:var(--text-muted);font-weight:600;">Zero third-party SaaS middleware or multi-tenant data stores</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <svg viewBox="0 0 1240 268" style="width:100%;min-width:860px;height:auto;display:block;">
+            <defs>
+              <marker id="arrInd3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#4f46e5" />
+              </marker>
+              <marker id="arrEm3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#059669" />
+              </marker>
+              <marker id="arrRo3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+                <path d="M1 1.5 L8.5 5 L1 8.5 z" fill="#e11d48" />
+              </marker>
+            </defs>
+
+            <!-- Landing Bucket -->
+            <g transform="translate(8, 64)">
+              <rect width="220" height="136" rx="12" fill="#f8fafc" stroke="#6366f1" stroke-width="1.8" />
+              <rect x="12" y="12" width="196" height="24" rx="6" fill="#eef2ff" />
+              <text x="110" y="28" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4338ca">Cloud Storage Landing</text>
+              <text x="16" y="56" font-size="11" font-family="monospace" font-weight="700" fill="#0f172a">gs://client-landing/</text>
+              <text x="16" y="76" font-size="10.5" fill="#475569">&bull; Uniform bucket-level IAM</text>
+              <text x="16" y="93" font-size="10.5" fill="#475569">&bull; Object versioning enabled</text>
+              <text x="16" y="110" font-size="10.5" fill="#475569">&bull; Atomic <tspan font-family="monospace">.done</tspan> trigger</text>
+            </g>
+
+            <path d="M 228 132 L 280 132" stroke="#4f46e5" stroke-width="2.4" class="svg-flow" marker-end="url(#arrInd3)" />
+            <text x="254" y="119" text-anchor="middle" font-size="10" font-weight="700" fill="#4338ca">Finalized</text>
+
+            <!-- Eventarc -->
+            <g transform="translate(284, 76)">
+              <rect width="190" height="112" rx="12" fill="#f8fafc" stroke="#6366f1" stroke-width="1.8" />
+              <rect x="12" y="12" width="166" height="24" rx="6" fill="#eef2ff" />
+              <text x="95" y="28" text-anchor="middle" font-size="11.5" font-weight="800" fill="#4338ca">Eventarc Event Router</text>
+              <text x="16" y="56" font-size="10.5" font-family="monospace" fill="#0f172a">object.v1.finalized</text>
+              <text x="16" y="75" font-size="10.5" fill="#475569">Sub-second CloudEvent push</text>
+              <text x="16" y="92" font-size="10.5" font-weight="700" fill="#059669">Zero idle polling servers</text>
+            </g>
+
+            <path d="M 474 132 L 526 132" stroke="#4f46e5" stroke-width="2.4" class="svg-flow" marker-end="url(#arrInd3)" />
+            <text x="500" y="119" text-anchor="middle" font-size="10" font-weight="700" fill="#4338ca">Invoke</text>
+
+            <!-- Cloud Run Loader -->
+            <g transform="translate(530, 40)">
+              <rect width="260" height="184" rx="14" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+              <rect x="14" y="12" width="232" height="25" rx="6" fill="#1e293b" />
+              <text x="130" y="29" text-anchor="middle" font-size="11.5" font-weight="800" fill="#38bdf8">plate2lims-loader (Cloud Run)</text>
+              <text x="18" y="57" font-size="11" font-weight="700" fill="#ffffff">Stateless Validation Worker:</text>
+              <text x="18" y="77" font-size="10.5" fill="#e2e8f0">1. Joins <tspan font-family="monospace" fill="#7dd3fc">platemaps/*.csv</tspan></text>
+              <text x="18" y="96" font-size="10.5" fill="#e2e8f0">2. Checks 96/384-well integrity</text>
+              <text x="18" y="115" font-size="10.5" fill="#e2e8f0">3. Verifies SHA-256 against ledger</text>
+              <text x="18" y="134" font-size="10.5" fill="#e2e8f0">4. Routes valid vs. error files</text>
+              <rect x="14" y="148" width="232" height="24" rx="6" fill="#064e3b" />
+              <text x="130" y="164" text-anchor="middle" font-size="10" font-weight="800" fill="#6ee7b7">Scales to 0 instances when idle (~$0/mo)</text>
+            </g>
+
+            <!-- Platemaps input -->
+            <g transform="translate(565, 0)">
+              <rect width="190" height="26" rx="6" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1" />
+              <text x="95" y="17" text-anchor="middle" font-size="10" font-weight="800" fill="#0369a1">Plate Maps (platemaps/*.csv)</text>
+            </g>
+            <path d="M 660 26 L 660 40" stroke="#0284c7" stroke-width="2" />
+
+            <!-- Outputs -->
+            <path d="M 790 80 C 832 80, 838 42, 878 42" fill="none" stroke="#059669" stroke-width="2.2" class="svg-flow" marker-end="url(#arrEm3)" />
+            <path d="M 790 132 L 878 132" fill="none" stroke="#059669" stroke-width="2.2" class="svg-flow" marker-end="url(#arrEm3)" />
+            <path d="M 790 184 C 832 184, 838 220, 878 220" fill="none" stroke="#e11d48" stroke-width="2.2" class="svg-flow" marker-end="url(#arrRo3)" />
+
+            <g transform="translate(882, 8)">
+              <rect width="350" height="68" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
+              <text x="14" y="23" font-size="11.5" font-weight="800" fill="#065f46">Pluggable LIMS / ELN Sink</text>
+              <text x="14" y="41" font-size="10.5" fill="#047857">Benchling / Signals REST API, Postgres, SQLite, or Tidy CSV</text>
+              <text x="14" y="57" font-size="10" font-family="monospace" fill="#065f46">Idempotency-Key + Secret Manager bearer token</text>
+            </g>
+
+            <g transform="translate(882, 96)">
+              <rect width="350" height="68" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+              <text x="14" y="23" font-size="11.5" font-weight="800" fill="#0f172a">Immutable Raw Archive</text>
+              <text x="14" y="41" font-size="10.5" font-family="monospace" fill="#334155">archive/YYYY-MM-DD/&lt;sha256&gt;_file.csv</text>
+              <text x="14" y="57" font-size="10" fill="#64748b">Bit-exact original export retained for GxP audit lineage</text>
+            </g>
+
+            <g transform="translate(882, 184)">
+              <rect width="350" height="68" rx="10" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5" />
+              <text x="14" y="23" font-size="11.5" font-weight="800" fill="#9f1239">Error Quarantine + Slack Alert</text>
+              <text x="14" y="41" font-size="10.5" font-family="monospace" fill="#be123c">errors/&lt;timestamp&gt;_file.txt + .error.txt</text>
+              <text x="14" y="57" font-size="10" fill="#881337">Immediate Slack / Teams webhook notification</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Dynamic Architecture Detail Banner -->
+      <div class="card-dark" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
+        <div style="flex:1;min-width:280px;">
+          <span id="archDetailTag" style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#38bdf8;">
+            IAM &amp; Data Sovereignty
+          </span>
+          <h3 id="archDetailTitle" style="font-size:17.5px;font-weight:800;margin-top:3px;">
+            Your Cloud Project, Your Service Accounts, Your Encryption Keys
+          </h3>
+          <p id="archDetailDesc" style="font-size:14px;color:#cbd5e1;margin-top:5px;">
+            Instrument PCs authenticate with a write-only uploader service account restricted strictly to <code style="color:#7dd3fc;">incoming/</code>. Only the serverless loader identity can read plate maps, write archives, and call your internal LIMS API.
+          </p>
+        </div>
+        <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px 18px;text-align:right;">
+          <div id="archMetricVal" style="font-size:22px;font-weight:800;color:#6ee7b7;">0 Bytes</div>
+          <div id="archMetricLbl" style="font-size:12px;color:#94a3b8;">Stored outside your cloud</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SLIDE 4: AUTOMATED SLACK GUARDRAILS + AUTO-CYCLING 384-WELL PLATES -->
+    <!-- ================================================================= -->
+    <section id="slide-3" class="slide-panel">
+      <div class="slide-header">
+        <div>
+          <span class="eyebrow" style="color:var(--emerald);">Chapter 04 &middot; Real-Time Lab Visibility</span>
+          <h1 class="slide-h1">Instant Slack Receipts &amp; Well-Level QC Guardrails</h1>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" id="btnToggleSceneCycle" class="btn">
+            <span id="sceneCycleDot" style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span>
+            <span id="sceneCycleLabel">Scenario Cycle: Auto</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <!-- Left 5 Cols: Scenario Buttons + 384-Well Plate Visualizer (Single or Dual Plate) -->
+        <div class="col-5" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <button type="button" class="slack-btn selected-valid" data-slack-case="valid">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:13.5px;font-weight:800;color:#065f46;">1. Valid 384-Well Viability Load</span>
+                <span class="badge badge-emerald mono">PLT-000101</span>
+              </div>
+              <p style="font-size:12.5px;color:#475569;margin-top:3px;">
+                All 384 wells pass numeric validation and join to <code style="color:#0f172a;">CTG_Viability_384</code>.
+              </p>
+            </button>
+
+            <button type="button" class="slack-btn" data-slack-case="error">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:13.5px;font-weight:800;color:#9f1239;">2. Malformed Reader Export (#ERR)</span>
+                <span class="badge badge-rose mono">PLT-000201 &middot; D07</span>
+              </div>
+              <p style="font-size:12.5px;color:#475569;margin-top:3px;">
+                Catches <code style="color:#be123c;">D07='#ERR'</code> before LIMS ingestion and isolates the raw file in <code style="color:#0f172a;">errors/</code>.
+              </p>
+            </button>
+
+            <button type="button" class="slack-btn" data-slack-case="duplicate">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:13.5px;font-weight:800;color:#92400e;">3. Accidental Duplicate Re-Export</span>
+                <span class="badge badge-amber mono">2 Plates &middot; SHA-256 Match</span>
+              </div>
+              <p style="font-size:12.5px;color:#475569;margin-top:3px;">
+                Compares re-export against original loaded plate via SHA-256—zero duplicate LIMS rows.
+              </p>
+            </button>
+
+            <div class="cycle-bar-track" title="Scenario auto-cycle progress">
+              <div id="sceneCycleFill" class="cycle-bar-fill"></div>
+            </div>
+          </div>
+
+          <!-- 384-Well Plate Visualizer (Single Plate for 1 & 2, Dual Side-by-Side Plates for 3) -->
+          <div class="plate-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <span class="mono" id="plateGridTitle" style="font-size:12.5px;font-weight:800;color:#ffffff;">PLT-000101 (384-Well Plate)</span>
+                <span id="plateGridSub" style="font-size:11.5px;color:#6ee7b7;display:block;">384 / 384 wells validated &amp; loaded</span>
+              </div>
+              <span id="plateWellBadge" class="badge badge-emerald mono" style="font-size:11px;">ALL 384 OK</span>
+            </div>
+
+            <div id="platesStage" class="plates-stage">
+              <!-- Primary Plate Box -->
+              <div id="plateBoxPrimary" class="plate-box box-valid">
+                <div id="plateBoxPrimaryHdr" class="plate-box-hdr" style="display:none;">
+                  <span class="mono" style="color:#6ee7b7;font-weight:700;">Plate A &middot; Loaded</span>
+                  <span class="mono" style="color:#94a3b8;">sha256: 8e792a54...</span>
+                </div>
+                <div id="plateGrid384Primary" class="plate-grid-wrap" aria-label="Primary 384-well microplate status map"></div>
+              </div>
+
+              <!-- Secondary Plate Box (Shown in Scenario 3: Duplicate Comparison) -->
+              <div id="plateBoxDuplicate" class="plate-box box-dupe" style="display:none;">
+                <div class="plate-box-hdr">
+                  <span class="mono" style="color:#fcd34d;font-weight:700;">Plate B &middot; Duplicate Blocked</span>
+                  <span class="mono" style="color:#fde68a;">sha256: 8e792a54...</span>
+                </div>
+                <div id="plateGrid384Duplicate" class="plate-grid-wrap" aria-label="Duplicate 384-well microplate status map"></div>
+              </div>
+            </div>
+
+            <!-- Live Well Inspector Readout Bar -->
+            <div class="mono" style="margin-top:8px;padding-top:7px;border-top:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#94a3b8;">
+              <span id="wellInspectLeft">Hover any well to inspect coordinate</span>
+              <span id="wellInspectRight" style="color:#6ee7b7;font-weight:700;">Status: 384/384 Numeric</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 7 Cols: Neutral Lab Slack Channel Mockup + Takeaway -->
+        <div class="col-7" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+          <div class="slack-shell" style="flex:1;">
+            <div>
+              <div class="slack-topbar">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="background:rgba(255,255,255,0.12);padding:2px 8px;border-radius:5px;">#</span>
+                  <span>lab-instrument-alerts</span>
+                </div>
+                <span style="font-size:11px;color:#6ee7b7;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);padding:3px 9px;border-radius:999px;">
+                  &bull; Client Slack Channel
+                </span>
+              </div>
+
+              <div style="padding:16px 20px;">
+                <div style="display:flex;align-items:flex-start;gap:12px;">
+                  <!-- Pink Robot Avatar -->
+                  <div style="width:40px;height:40px;border-radius:10px;background:#FF85A1;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                    <svg width="24" height="24" viewBox="0 0 24 24">
+                      <rect x="4" y="6" width="16" height="12" rx="4" fill="#FFC2D1" />
+                      <circle cx="9.5" cy="11.5" r="1.6" fill="#E11D48" />
+                      <circle cx="14.5" cy="11.5" r="1.6" fill="#E11D48" />
+                      <path d="M9.5 15.2h5" stroke="#3B0D1E" stroke-width="1.6" stroke-linecap="round" />
+                    </svg>
+                  </div>
+
+                  <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <strong style="font-size:14.5px;color:#ffffff;">plate2lims Monitor</strong>
+                      <span style="font-size:10.5px;font-weight:800;background:#2C2D30;color:#ABABAD;padding:1px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.12);">APP</span>
+                      <span style="font-size:12px;color:#9A9B9E;">2:41 PM</span>
+                    </div>
+
+                    <div id="slackLineValid" class="slack-msg active-valid mono">
+                      <span style="color:#34d399;font-weight:700;">[plate2lims]</span> Loaded plate <strong style="color:#ffffff;">PLT-000101</strong> (384-well, 384 wells, protocol <span style="color:#6ee7b7;">CTG_Viability_384</span>) from CTG_PLT-000101_20261212_093000.csv.
+                    </div>
+
+                    <div id="slackLineError" class="slack-msg mono">
+                      <span style="color:#fb7185;font-weight:700;">[plate2lims]</span> <strong style="color:#fda4af;">REJECTED</strong> HTRF_PLT-000201_20261212_113000_rerun.txt: 1 non-numeric or negative values, e.g. <span style="color:#fda4af;">["D07='#ERR'"]</span> (kept at <span style="color:#94a3b8;">errors/20261215T224120Z_HTRF_PLT-000201_20261212_113000_rerun.txt</span>)
+                    </div>
+
+                    <div id="slackLineDuplicate" class="slack-msg mono">
+                      <span style="color:#fbbf24;font-weight:700;">[plate2lims]</span> <strong style="color:#fcd34d;">DUPLICATE</strong> CTG_PLT-000101_20261212_093000_reexport.csv: identical to already-loaded file <span style="color:#fde68a;">'CTG_PLT-000101_20261212_093000.csv'</span> (same SHA-256) (kept at <span style="color:#94a3b8;">errors/20261215T224127Z_CTG_PLT-000101_20261212_093000_reexport.csv</span>)
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="padding:0 20px 16px;">
+              <div style="border:1px solid rgba(255,255,255,0.15);background:#222529;border-radius:8px;padding:8px 13px;font-size:12.5px;color:#8E9297;display:flex;justify-content:space-between;">
+                <span>Message #lab-instrument-alerts</span>
+                <span>Slack &amp; Microsoft Teams JSON supported</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <span id="slackTakeawayBadge" style="font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--emerald);">
+              Scientist &amp; Data Manager Takeaway
+            </span>
+            <h3 id="slackTakeawayTitle" style="font-size:15.5px;font-weight:800;margin-top:3px;">
+              Immediate Confirmation Without Opening LIMS
+            </h3>
+            <p id="slackTakeawayDesc" style="font-size:13.5px;color:var(--text-secondary);margin-top:4px;">
+              Scientists know within seconds that plate <strong>PLT-000101</strong> (all 384 wells) was parsed under <strong>CTG_Viability_384</strong> and committed safely.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SLIDE 5: INSTRUMENT FIT & HONEST ARCHITECTURAL BOUNDARIES         -->
+    <!-- ================================================================= -->
+    <section id="slide-4" class="slide-panel">
+      <div class="slide-header">
+        <div>
+          <span class="eyebrow">Chapter 05 &middot; Architectural Fit &amp; Boundaries</span>
+          <h1 class="slide-h1">Where plate2lims Fits Best vs. Where Another Tool Makes Sense</h1>
+        </div>
+        <p class="slide-lead">
+          Purpose-built for benchtop analytical readouts—and transparent about when multi-GB imaging streams or robotic workcell control require a different stack.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <!-- LEFT: APPLIES WELL -->
+        <div class="card" style="border-top:4px solid var(--emerald);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <span class="badge badge-emerald">&check; Sweet Spot &middot; High ROI</span>
+            <span class="mono" style="font-size:12px;color:var(--emerald);font-weight:700;">10 KB – 50 MB CSV / TXT / XML</span>
+          </div>
+          <h2 style="font-size:18px;font-weight:800;margin-bottom:8px;">Tabular &amp; Structured Benchtop Readouts</h2>
+
+          <ul class="flow-steps" style="margin-top:8px;">
+            <li style="background:#f8fafc;border:1px solid var(--border-subtle);">
+              <span class="step-num" style="background:var(--emerald-light);color:#065f46;">&#10003;</span>
+              <div>
+                <strong>Multimode Plate Readers:</strong> Absorbance, fluorescence, luminescence (CTG), HTRF, AlphaLISA (EnVision, SpectraMax, PHERAstar, BioTek).
+              </div>
+            </li>
+            <li style="background:#f8fafc;border:1px solid var(--border-subtle);">
+              <span class="step-num" style="background:var(--emerald-light);color:#065f46;">&#10003;</span>
+              <div>
+                <strong>qPCR &amp; Digital PCR Systems:</strong> Ct/Cq and copy-number result tables (QuantStudio, Bio-Rad CFX) mapped to 96/384-well sample layouts.
+              </div>
+            </li>
+            <li style="background:#f8fafc;border:1px solid var(--border-subtle);">
+              <span class="step-num" style="background:var(--emerald-light);color:#065f46;">&#10003;</span>
+              <div>
+                <strong>Cell Counters, Viability &amp; Analytical Balances:</strong> Vi-CELL, Countess, Cedex, NanoDrop, and gravimetric CSV logs.
+              </div>
+            </li>
+            <li style="background:#f8fafc;border:1px solid var(--border-subtle);">
+              <span class="step-num" style="background:var(--emerald-light);color:#065f46;">&#10003;</span>
+              <div>
+                <strong>LC-MS / HPLC Summary Peak Tables:</strong> Integrated area/concentration CSV exports (after vendor peak-picking).
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- RIGHT: FALLS SHORT -->
+        <div class="card" style="border-top:4px solid var(--amber);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <span class="badge badge-amber">&#9888; Outside Scope &middot; Honest Boundaries</span>
+            <span class="mono" style="font-size:12px;color:#92400e;font-weight:700;">Different Architecture Needed</span>
+          </div>
+          <h2 style="font-size:18px;font-weight:800;margin-bottom:8px;">When Bidirectional APIs or Streaming Pipelines Win</h2>
+
+          <ul class="flow-steps" style="margin-top:8px;">
+            <li style="background:#fffbeb;border:1px solid #fde68a;">
+              <span class="step-num" style="background:#fef3c7;color:#92400e;">!</span>
+              <div>
+                <strong>Multi-GB Raw Microscopy &amp; Sequencing:</strong> High-content imaging TIFF stacks (Opera Phenix) or Nanopore <code style="color:#92400e;">POD5</code> streams need direct object-storage streaming, not tabular well parsers.
+              </div>
+            </li>
+            <li style="background:#fffbeb;border:1px solid #fde68a;">
+              <span class="step-num" style="background:#fef3c7;color:#92400e;">!</span>
+              <div>
+                <strong>Closed-Loop Robotic Workcell Control:</strong> Real-time arm scheduling, run initiation, or abort commands (Hamilton/Tecan) require bidirectional SDKs, SiLA 2, or OPC UA.
+              </div>
+            </li>
+            <li style="background:#fffbeb;border:1px solid #fde68a;">
+              <span class="step-num" style="background:#fef3c7;color:#92400e;">!</span>
+              <div>
+                <strong>Locked Binary-Only Software:</strong> Legacy instruments that only save proprietary binary blobs with zero CSV/TXT/XML export option require vendor SDK extraction first.
+              </div>
+            </li>
+            <li style="background:#f8fafc;border:1px solid var(--border-subtle);">
+              <span class="step-num" style="background:#e0f2fe;color:#0369a1;">i</span>
+              <div>
+                <strong>Why not buy a $100k/yr Integration Platform?</strong> Enterprise platforms (TetraScience/Scitara) fit 500+ instrument pharma fleets; <code style="color:#0f172a;">plate2lims</code> gives 15–120 person biotechs ~90% of the value in 3 weeks with zero recurring SaaS tax.
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SLIDE 6: 3-WEEK PILOT ROLLOUT + OPTIONAL NDA RETAINER SUPPORT     -->
+    <!-- ================================================================= -->
+    <section id="slide-5" class="slide-panel">
+      <div class="slide-header">
+        <div>
+          <span class="eyebrow">Chapter 06 &middot; Pilot to Production Handoff</span>
+          <h1 class="slide-h1">From Single Reader Pilot to Lab-Wide Automation in 3 Weeks</h1>
+        </div>
+      </div>
+
+      <!-- Key Metrics Strip -->
+      <div class="grid-4">
+        <div class="card">
+          <div style="font-size:27px;font-weight:800;color:var(--sky);">~5 min</div>
+          <div style="font-size:13.5px;font-weight:800;margin-top:2px;">Per Instrument Install</div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Standalone binary + 12-line TOML config</p>
+        </div>
+        <div class="card">
+          <div style="font-size:27px;font-weight:800;color:var(--emerald);">0</div>
+          <div style="font-size:13.5px;font-weight:800;margin-top:2px;">Vendor Software Edits</div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Works alongside existing reader apps</p>
+        </div>
+        <div class="card">
+          <div style="font-size:27px;font-weight:800;color:var(--indigo);">100%</div>
+          <div style="font-size:13.5px;font-weight:800;margin-top:2px;">Client-Owned Cloud</div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Your GCP/AWS project, IAM &amp; audit data</p>
+        </div>
+        <div class="card">
+          <div style="font-size:27px;font-weight:800;color:var(--amber);">&lt; 5 sec</div>
+          <div style="font-size:13.5px;font-weight:800;margin-top:2px;">Export-to-Slack Latency</div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Scale-to-zero serverless execution</p>
+        </div>
+      </div>
+
+      <!-- 3-Week Timeline -->
+      <div class="grid-3">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+            <span class="badge badge-sky">Week 1 &middot; Pilot Instrument</span>
+            <span class="mono" style="font-size:11.5px;color:var(--text-muted);">Phase 01</span>
+          </div>
+          <h3 style="font-size:16px;font-weight:800;">Reader Format &amp; Plate Map Schema</h3>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:6px;">
+            Connect your highest-volume plate reader (e.g., CellTiter-Glo or HTRF) and lock in parser rules and plate map join keys against historical exports.
+          </p>
+          <div style="margin-top:11px;padding-top:9px;border-top:1px solid var(--border-subtle);font-size:12.5px;font-weight:700;color:var(--sky);">
+            Deliverable: Verified parser + offline dry-run pass
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+            <span class="badge badge-indigo">Week 2 &middot; Cloud &amp; LIMS</span>
+            <span class="mono" style="font-size:11.5px;color:var(--text-muted);">Phase 02</span>
+          </div>
+          <h3 style="font-size:16px;font-weight:800;">Client Tenancy &amp; Slack/LIMS Wiring</h3>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:6px;">
+            Provision the landing bucket, Eventarc trigger, and Cloud Run loader inside your GCP/AWS account, wired to your ELN/LIMS sink and Slack alerts.
+          </p>
+          <div style="margin-top:11px;padding-top:9px;border-top:1px solid var(--border-subtle);font-size:12.5px;font-weight:700;color:var(--indigo);">
+            Deliverable: Live 3-part smoke test (Valid, #ERR &amp; Duplicate)
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+            <span class="badge badge-emerald">Week 3 &middot; Fleet &amp; Handoff</span>
+            <span class="mono" style="font-size:11.5px;color:var(--text-muted);">Phase 03</span>
+          </div>
+          <h3 style="font-size:16px;font-weight:800;">Multi-Instrument Rollout &amp; Ownership</h3>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:6px;">
+            Roll out the edge watcher to additional readers/cell counters, deliver lab SOP runbooks, and transfer 100% repository and IAM ownership to your team.
+          </p>
+          <div style="margin-top:11px;padding-top:9px;border-top:1px solid var(--border-subtle);font-size:12.5px;font-weight:700;color:var(--emerald);">
+            Deliverable: Production multi-reader pipeline + SOP runbook
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Low-Retainer NDA Support Card -->
+      <div class="card" style="border-left:4px solid var(--sky);background:#f8fafc;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;">
+          <strong style="font-size:14.5px;color:var(--text-primary);">Optional Post-Handoff Support: Lightweight Monitoring &amp; Debugging Retainer</strong>
+          <span class="badge badge-sky">Mutual NDA &middot; Scoped Access</span>
+        </div>
+        <p style="font-size:13.5px;color:var(--text-secondary);line-height:1.5;">
+          Want peace of mind without hiring full-time lab informatics headcount? Keep <strong>Anderes Lab Solutions</strong> on a small monthly retainer with a Mutual NDA in place—added as a scoped user in <code style="color:#0f172a;">#lab-instrument-alerts</code> and your cloud subscription to proactively monitor alerts, debug vendor format changes, and onboard new instruments on demand.
+        </p>
+      </div>
+
+      <!-- CTA Banner -->
+      <div class="card-dark" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+        <div>
+          <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#6ee7b7;">Anderes Lab Solutions</span>
+          <h2 style="font-size:17.5px;font-weight:800;margin-top:2px;">Ready to pilot zero-touch assay ingestion on your first plate reader?</h2>
+          <p style="font-size:13px;color:#cbd5e1;margin-top:2px;">
+            100% client-owned infrastructure &middot; No vendor lock-in &middot; Optional NDA retainer support
+          </p>
+        </div>
+        <span class="mono" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);padding:9px 15px;border-radius:10px;font-size:13.5px;color:#7dd3fc;font-weight:700;">
+          tegan@andereslabsolutions.bio
+        </span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="footerbar">
+    <span>plate2lims &middot; Automated Assay Ingestion Architecture</span>
+    <span>Navigate with <kbd>&larr;</kbd> <kbd>&rarr;</kbd> keys or click any chapter bar above</span>
+  </footer>
+
+  <script>
+    (function () {
+      const CHAPTER_NAMES = [
+        '1. The Bottleneck',
+        '2. 5-Min Reader Install',
+        '3. Client-Owned Cloud',
+        '4. Slack Guardrails',
+        '5. Instrument Fit',
+        '6. 3-Week Rollout'
+      ];
+      const TOTAL_SLIDES = CHAPTER_NAMES.length;
+      let currentSlide = 0;
+      let autoPlayTimer = null;
+      let popupTimer = null;
+
+      const panels = document.querySelectorAll('.slide-panel');
+      const tabs = document.querySelectorAll('.chapter-tab');
+      const indicator = document.getElementById('slideIndicator');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const btnAutoPlay = document.getElementById('btnAutoPlay');
+      const btnReplayTop = document.getElementById('btnReplayTop');
+      const autoDot = document.getElementById('autoDot');
+      const autoLabel = document.getElementById('autoLabel');
+      const nextPopupBtn = document.getElementById('nextPopupBtn');
+      const nextPopupTag = document.getElementById('nextPopupTag');
+      const nextPopupLabel = document.getElementById('nextPopupLabel');
+
+      // Chapter 4 Scenario Auto-Cycle State
+      const SCENARIO_ORDER = ['valid', 'error', 'duplicate'];
+      let currentScenarioIdx = 0;
+      let sceneCycleEnabled = true;
+      let sceneCycleTimer = null;
+      let sceneProgressPct = 0;
+      const SCENE_DURATION_MS = 4500;
+      const SCENE_TICK_MS = 100;
+
+      const btnToggleSceneCycle = document.getElementById('btnToggleSceneCycle');
+      const sceneCycleDot = document.getElementById('sceneCycleDot');
+      const sceneCycleLabel = document.getElementById('sceneCycleLabel');
+      const sceneCycleFill = document.getElementById('sceneCycleFill');
+
+      function stopSceneCycle() {
+        if (sceneCycleTimer) {
+          clearInterval(sceneCycleTimer);
+          sceneCycleTimer = null;
+        }
+        if (sceneCycleFill) sceneCycleFill.style.width = '0%';
+      }
+
+      function updateSceneCycleUI() {
+        if (!sceneCycleDot || !sceneCycleLabel) return;
+        if (sceneCycleEnabled) {
+          sceneCycleDot.style.background = '#10b981';
+          sceneCycleLabel.textContent = 'Scenario Cycle: Auto';
+        } else {
+          sceneCycleDot.style.background = '#94a3b8';
+          sceneCycleLabel.textContent = 'Scenario Cycle: Paused';
+        }
+      }
+
+      function startSceneCycle() {
+        stopSceneCycle();
+        updateSceneCycleUI();
+        if (!sceneCycleEnabled || currentSlide !== 3) return;
+
+        sceneProgressPct = 0;
+        sceneCycleTimer = setInterval(() => {
+          sceneProgressPct += (SCENE_TICK_MS / SCENE_DURATION_MS) * 100;
+          if (sceneCycleFill) {
+            sceneCycleFill.style.width = Math.min(sceneProgressPct, 100) + '%';
+          }
+          if (sceneProgressPct >= 100) {
+            sceneProgressPct = 0;
+            currentScenarioIdx = (currentScenarioIdx + 1) % SCENARIO_ORDER.length;
+            applySlackScenario(SCENARIO_ORDER[currentScenarioIdx]);
+          }
+        }, SCENE_TICK_MS);
+      }
+
+      if (btnToggleSceneCycle) {
+        btnToggleSceneCycle.addEventListener('click', () => {
+          sceneCycleEnabled = !sceneCycleEnabled;
+          if (sceneCycleEnabled) {
+            startSceneCycle();
+          } else {
+            stopSceneCycle();
+            updateSceneCycleUI();
+          }
+        });
+      }
+
+      function scheduleNextPopup(slideIdx) {
+        if (popupTimer) clearTimeout(popupTimer);
+        nextPopupBtn.classList.remove('visible');
+
+        if (slideIdx < TOTAL_SLIDES - 1) {
+          nextPopupTag.textContent = 'Next';
+          nextPopupLabel.textContent = CHAPTER_NAMES[slideIdx + 1];
+        } else {
+          nextPopupTag.textContent = 'Restart';
+          nextPopupLabel.textContent = CHAPTER_NAMES[0];
+        }
+
+        popupTimer = setTimeout(() => {
+          nextPopupBtn.classList.add('visible');
+        }, 1200);
+      }
+
+      function showSlide(index) {
+        currentSlide = (index + TOTAL_SLIDES) % TOTAL_SLIDES;
+
+        panels.forEach((panel, i) => {
+          if (i === currentSlide) {
+            panel.classList.add('active');
+          } else {
+            panel.classList.remove('active');
+          }
+        });
+
+        tabs.forEach((tab, i) => {
+          tab.classList.remove('active', 'done');
+          if (i === currentSlide) {
+            tab.classList.add('active');
+          } else if (i < currentSlide) {
+            tab.classList.add('done');
+          }
+        });
+
+        indicator.textContent = (currentSlide + 1) + ' / ' + TOTAL_SLIDES;
+        scheduleNextPopup(currentSlide);
+
+        // Start/stop Chapter 4's internal scenario auto-cycle
+        if (currentSlide === 3) {
+          currentScenarioIdx = 0;
+          sceneCycleEnabled = true;
+          applySlackScenario('valid');
+          startSceneCycle();
+        } else {
+          stopSceneCycle();
+        }
+      }
+
+      function setAutoPlay(enable) {
+        const nextState = typeof enable === 'boolean' ? enable : !autoPlayTimer;
+        if (autoPlayTimer) {
+          clearInterval(autoPlayTimer);
+          autoPlayTimer = null;
+        }
+        if (nextState) {
+          autoDot.style.background = '#10b981';
+          autoLabel.textContent = 'Auto-Play: On';
+          autoPlayTimer = setInterval(() => showSlide(currentSlide + 1), 9500);
+        } else {
+          autoDot.style.background = '#94a3b8';
+          autoLabel.textContent = 'Auto-Play: Off';
+        }
+      }
+
+      btnPrev.addEventListener('click', () => {
+        setAutoPlay(false);
+        showSlide(currentSlide - 1);
+      });
+
+      btnNext.addEventListener('click', () => {
+        setAutoPlay(false);
+        showSlide(currentSlide + 1);
+      });
+
+      nextPopupBtn.addEventListener('click', () => {
+        setAutoPlay(false);
+        showSlide(currentSlide + 1);
+      });
+
+      btnAutoPlay.addEventListener('click', () => setAutoPlay());
+
+      if (btnReplayTop) {
+        btnReplayTop.addEventListener('click', () => {
+          setAutoPlay(false);
+          showSlide(0);
+        });
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          setAutoPlay(false);
+          showSlide(parseInt(tab.getAttribute('data-slide'), 10));
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          setAutoPlay(false);
+          showSlide(currentSlide + 1);
+        } else if (e.key === 'ArrowLeft') {
+          setAutoPlay(false);
+          showSlide(currentSlide - 1);
+        }
+      });
+
+      // Slide 2: Simulate Reader Export
+      const btnSimReader = document.getElementById('btnSimReader');
+      const simStatusBadge = document.getElementById('simStatusBadge');
+      const txtOutboxFile = document.getElementById('txtOutboxFile');
+      const txtOutboxState = document.getElementById('txtOutboxState');
+      const txtSentState = document.getElementById('txtSentState');
+      const rectOutbox = document.getElementById('rectOutbox');
+      const rectWatcher = document.getElementById('rectWatcher');
+      const logRowSim = document.getElementById('logRowSim');
+      let simBusy = false;
+
+      if (btnSimReader) {
+        btnSimReader.addEventListener('click', () => {
+          if (simBusy) return;
+          simBusy = true;
+
+          simStatusBadge.className = 'badge badge-amber';
+          simStatusBadge.textContent = '1/3 · Reader writing CTG_PLT-000102.csv...';
+          txtOutboxFile.textContent = 'CTG_PLT-000102.csv';
+          txtOutboxState.textContent = 'Waiting settle_seconds...';
+          rectOutbox.setAttribute('stroke', '#f59e0b');
+          rectOutbox.setAttribute('stroke-width', '2.5');
+
+          setTimeout(() => {
+            simStatusBadge.className = 'badge badge-sky';
+            simStatusBadge.textContent = '2/3 · SHA-256 verified, pushing HTTPS + .done...';
+            txtOutboxState.textContent = 'Lock cleared · Uploading';
+            rectOutbox.setAttribute('stroke', '#7dd3fc');
+            rectOutbox.setAttribute('stroke-width', '1.5');
+            rectWatcher.setAttribute('stroke', '#38bdf8');
+            rectWatcher.setAttribute('stroke-width', '2.8');
+          }, 1000);
+
+          setTimeout(() => {
+            simStatusBadge.className = 'badge badge-emerald';
+            simStatusBadge.textContent = '3/3 · Delivered & archived to sent/ in 1.8s';
+            txtOutboxFile.textContent = '(outbox empty)';
+            txtOutboxState.textContent = 'Watching for next run';
+            txtSentState.textContent = '3. Moved -> sent/CTG_PLT-000102.csv';
+            rectWatcher.setAttribute('stroke', '#10b981');
+            logRowSim.style.display = 'block';
+            simBusy = false;
+          }, 2100);
+        });
+      }
+
+      // Slide 3: Architecture Callout Pills
+      const ARCH_INFO = {
+        sovereignty: {
+          tag: 'IAM & Data Sovereignty',
+          title: 'Your Cloud Project, Your Service Accounts, Your Encryption Keys',
+          desc: 'Instrument PCs authenticate with a write-only uploader service account restricted strictly to incoming/. Only the serverless loader identity can read plate maps, write archives, and call your internal LIMS API.',
+          val: '0 Bytes',
+          lbl: 'Stored outside your cloud'
+        },
+        serverless: {
+          tag: 'Scale-to-Zero Serverless Economics',
+          title: 'Event-Driven Execution — Pay Only for Active Seconds',
+          desc: 'Unlike always-on VMs or heavy middleware servers, Cloud Run spins up on object.v1.finalized events, processes a 384-well plate in ~400ms, and scales right back to zero instances.',
+          val: '~$0 / mo',
+          lbl: 'Idle infrastructure cost'
+        },
+        sinks: {
+          tag: 'Pluggable LIMS & ELN Integration',
+          title: 'Clean Vendor-Neutral Output Adapters',
+          desc: 'Push validated JSON payloads directly to Benchling, Signals, or internal REST endpoints via Secret Manager tokens—or output normalized tidy CSVs and relational database tables.',
+          val: '4+ Sinks',
+          lbl: 'REST API, SQL, SQLite, CSV'
+        }
+      };
+
+      const archPills = document.querySelectorAll('.arch-pill');
+      archPills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+          const info = ARCH_INFO[pill.getAttribute('data-arch')];
+          if (!info) return;
+          archPills.forEach((p) => p.classList.remove('btn-dark'));
+          pill.classList.add('btn-dark');
+          document.getElementById('archDetailTag').textContent = info.tag;
+          document.getElementById('archDetailTitle').textContent = info.title;
+          document.getElementById('archDetailDesc').textContent = info.desc;
+          document.getElementById('archMetricVal').textContent = info.val;
+          document.getElementById('archMetricLbl').textContent = info.lbl;
+        });
+      });
+
+      // Slide 4: Build Primary and Duplicate 384-Well Plate Grids (16 rows A-P x 24 cols 1-24)
+      const ROWS_384 = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P'];
+      const wellInspectLeft = document.getElementById('wellInspectLeft');
+      const wellInspectRight = document.getElementById('wellInspectRight');
+      let activePlateMode = 'valid';
+
+      function build384Grid(containerEl, plateLabel, defaultStateClass) {
+        const dots = [];
+        if (!containerEl) return dots;
+
+        const corner = document.createElement('div');
+        containerEl.appendChild(corner);
+
+        for (let c = 1; c <= 24; c++) {
+          const ch = document.createElement('div');
+          ch.className = 'plate-col-hdr';
+          ch.textContent = (c === 1 || c % 4 === 0) ? String(c) : '';
+          containerEl.appendChild(ch);
+        }
+
+        ROWS_384.forEach((rowLetter) => {
+          const rh = document.createElement('div');
+          rh.className = 'plate-row-hdr';
+          rh.textContent = rowLetter;
+          containerEl.appendChild(rh);
+
+          for (let c = 1; c <= 24; c++) {
+            const wellId = rowLetter + String(c).padStart(2, '0');
+            const dot = document.createElement('div');
+            dot.className = 'well-dot' + (defaultStateClass ? ' ' + defaultStateClass : '');
+            dot.title = plateLabel + ' · ' + wellId;
+            dot.setAttribute('data-well', wellId);
+
+            dot.addEventListener('mouseenter', () => {
+              if (!wellInspectLeft || !wellInspectRight) return;
+              wellInspectLeft.textContent = plateLabel + ' · Well ' + wellId;
+              if (activePlateMode === 'error' && wellId === 'D07') {
+                wellInspectRight.style.color = '#fb7185';
+                wellInspectRight.textContent = "Value: '#ERR' (Quarantined)";
+              } else if (activePlateMode === 'duplicate') {
+                wellInspectRight.style.color = '#fcd34d';
+                wellInspectRight.textContent = 'SHA-256 Match (0 Rows Written)';
+              } else {
+                wellInspectRight.style.color = '#6ee7b7';
+                wellInspectRight.textContent = 'Valid Numeric Readout';
+              }
+            });
+
+            containerEl.appendChild(dot);
+            dots.push(dot);
+          }
+        });
+        return dots;
+      }
+
+      const primaryDots = build384Grid(document.getElementById('plateGrid384Primary'), 'Plate A', '');
+      build384Grid(document.getElementById('plateGrid384Duplicate'), 'Plate B (Re-Export)', 'state-dupe');
+
+      function renderPlateState(mode) {
+        activePlateMode = mode;
+        const titleEl = document.getElementById('plateGridTitle');
+        const subEl = document.getElementById('plateGridSub');
+        const badgeEl = document.getElementById('plateWellBadge');
+        const stagesEl = document.getElementById('platesStage');
+        const primaryBox = document.getElementById('plateBoxPrimary');
+        const primaryHdr = document.getElementById('plateBoxPrimaryHdr');
+        const dupeBox = document.getElementById('plateBoxDuplicate');
+
+        primaryDots.forEach((dot) => {
+          dot.classList.remove('state-err', 'state-dupe');
+          if (mode === 'error' && dot.getAttribute('data-well') === 'D07') {
+            dot.classList.add('state-err');
+          }
+        });
+
+        primaryBox.classList.remove('box-valid', 'box-error', 'box-dupe');
+
+        if (mode === 'valid') {
+          stagesEl.classList.remove('dual-mode');
+          primaryHdr.style.display = 'none';
+          dupeBox.style.display = 'none';
+          primaryBox.classList.add('box-valid');
+
+          titleEl.textContent = 'PLT-000101 (384-Well Plate)';
+          subEl.style.color = '#6ee7b7';
+          subEl.textContent = '384 / 384 wells validated & loaded';
+          badgeEl.className = 'badge badge-emerald mono';
+          badgeEl.textContent = 'ALL 384 OK';
+
+          if (wellInspectLeft && wellInspectRight) {
+            wellInspectLeft.textContent = 'Hover any well to inspect coordinate';
+            wellInspectRight.style.color = '#6ee7b7';
+            wellInspectRight.textContent = 'Status: 384/384 Numeric';
+          }
+        } else if (mode === 'error') {
+          stagesEl.classList.remove('dual-mode');
+          primaryHdr.style.display = 'none';
+          dupeBox.style.display = 'none';
+          primaryBox.classList.add('box-error');
+
+          titleEl.textContent = 'PLT-000201 (384-Well Plate)';
+          subEl.style.color = '#fda4af';
+          subEl.textContent = "Well D07 flagged (#ERR) — entire run quarantined";
+          badgeEl.className = 'badge badge-rose mono';
+          badgeEl.textContent = 'ERR AT D07';
+
+          if (wellInspectLeft && wellInspectRight) {
+            wellInspectLeft.textContent = 'Flagged Well: D07 (Row D, Col 07)';
+            wellInspectRight.style.color = '#fb7185';
+            wellInspectRight.textContent = "Raw Value: '#ERR' -> Blocked";
+          }
+        } else if (mode === 'duplicate') {
+          stagesEl.classList.add('dual-mode');
+          primaryHdr.style.display = 'flex';
+          dupeBox.style.display = 'block';
+          primaryBox.classList.add('box-valid');
+
+          titleEl.textContent = 'PLT-000101 vs. Re-Export (2 Plates)';
+          subEl.style.color = '#fcd34d';
+          subEl.textContent = 'Identical SHA-256 digest caught — Plate B blocked';
+          badgeEl.className = 'badge badge-amber mono';
+          badgeEl.textContent = 'DUP BLOCKED';
+
+          if (wellInspectLeft && wellInspectRight) {
+            wellInspectLeft.textContent = 'Plate A (Loaded) vs. Plate B (Blocked)';
+            wellInspectRight.style.color = '#fcd34d';
+            wellInspectRight.textContent = '0 Duplicate LIMS Rows';
+          }
+        }
+      }
+
+      // Slide 4: Slack Bot Interactive Selector
+      const SLACK_MAP = {
+        valid: {
+          btnClass: 'selected-valid',
+          lineId: 'slackLineValid',
+          lineClass: 'active-valid',
+          color: 'var(--emerald)',
+          title: 'Immediate Confirmation Without Opening LIMS',
+          desc: 'Scientists know within seconds that plate PLT-000101 (all 384 wells) was parsed under CTG_Viability_384 and committed safely.'
+        },
+        error: {
+          btnClass: 'selected-error',
+          lineId: 'slackLineError',
+          lineClass: 'active-error',
+          color: 'var(--rose)',
+          title: 'Pinpoints Exact Well Error (D07) While Plates Are Still Fresh',
+          desc: 'Instead of discovering "#ERR" in well D07 days later during curve fitting, the team gets alerted immediately and the bad file is isolated in errors/.'
+        },
+        duplicate: {
+          btnClass: 'selected-dupe',
+          lineId: 'slackLineDuplicate',
+          lineClass: 'active-dupe',
+          color: 'var(--amber)',
+          title: 'Cryptographic SHA-256 Prevents Double-Counting',
+          desc: 'Even when re-exported under a new filename (_reexport.csv), plate2lims compares the digest against the already-loaded plate, blocks duplicate rows, and notifies Slack.'
+        }
+      };
+
+      const slackBtns = document.querySelectorAll('.slack-btn');
+      const slackMsgs = document.querySelectorAll('.slack-msg');
+
+      function applySlackScenario(mode) {
+        const cfg = SLACK_MAP[mode];
+        if (!cfg) return;
+
+        slackBtns.forEach((b) => {
+          b.classList.remove('selected-valid', 'selected-error', 'selected-dupe');
+          if (b.getAttribute('data-slack-case') === mode) {
+            b.classList.add(cfg.btnClass);
+          }
+        });
+
+        slackMsgs.forEach((m) => m.classList.remove('active-valid', 'active-error', 'active-dupe'));
+        document.getElementById(cfg.lineId).classList.add(cfg.lineClass);
+
+        const badge = document.getElementById('slackTakeawayBadge');
+        badge.style.color = cfg.color;
+        document.getElementById('slackTakeawayTitle').textContent = cfg.title;
+        document.getElementById('slackTakeawayDesc').textContent = cfg.desc;
+
+        renderPlateState(mode);
+      }
+
+      slackBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-slack-case');
+          currentScenarioIdx = SCENARIO_ORDER.indexOf(mode);
+          sceneCycleEnabled = false;
+          stopSceneCycle();
+          updateSceneCycleUI();
+          applySlackScenario(mode);
+        });
+      });
+
+      // Initialize Slide 1 (Global Autoplay OFF by default)
+      applySlackScenario('valid');
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>

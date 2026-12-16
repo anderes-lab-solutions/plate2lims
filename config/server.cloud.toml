@@ -36,10 +36,8 @@ type = "sqlite"
 # output_dir = "/tmp/plate2lims/exports"
 
 [notify]
-enabled = false
-# Set webhook_url_env (e.g. pointing to a Slack or Microsoft Teams incoming webhook):
-# enabled = true
-# webhook_url_env = "PLATE2LIMS_NOTIFY_WEBHOOK_URL"
-# on_success = true
-# on_error = true
-# timeout_seconds = 10
+enabled = true
+webhook_url_env = "PLATE2LIMS_NOTIFY_WEBHOOK_URL"
+on_success = true
+on_error = true
+timeout_seconds = 10

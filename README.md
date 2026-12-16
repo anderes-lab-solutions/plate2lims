@@ -9,6 +9,15 @@ A lightweight, production-patterned reference implementation for early-stage R&D
 
 ---
 
+## Interactive Demos & Live Slack Alerts
+
+- **[Interactive Pipeline Workflow Animation](https://anderes-lab-solutions.github.io/plate2lims/pipeline_animation.html)** — Conceptual end-to-end flow and branching outcomes (valid 384-well load, `#ERR` rejection, and SHA-256 duplicate detection).
+- **[Executive & Lab Manager Pitch Walkthrough](https://anderes-lab-solutions.github.io/plate2lims/pitch_deck.html)** — 6-chapter interactive walkthrough covering the manual lab bottleneck, 5-minute non-invasive edge install (plus air-gapped SMB/USB workarounds), client-owned cloud architecture, auto-cycling 384-well plate QC & Slack alerts, instrument fit boundaries, and a 3-week rollout plan.
+
+![plate2lims Slack alerts](docs/plate2lims_slack.jpeg)
+
+---
+
 ## Architecture overview
 
 `plate2lims` separates **outbound instrument capture** (`instrument/watcher.py` + `instrument/transports.py`) from **server-side validation, audit, and LIMS/ELN routing** (`server/loader.py` + `server/sinks.py` + `server/notify.py`), supporting two deployment modes with the exact same parsing, validation, checksum verification, and deduplication core:
@@ -222,6 +231,10 @@ config/server.*.toml          server configs (local, sftp, cloud)
 Dockerfile                    non-root container image for Cloud Run loader
 infra/bootstrap_gcp.sh        client-owned GCP bucket, IAM, Cloud Run, and Eventarc provisioning
 .github/workflows/ci.yml      GitHub Actions CI (pytest + local demo + script syntax check)
+docs/demo_output.txt          full captured end-to-end SFTP run and security checks
+docs/pipeline_animation.html  interactive pipeline workflow animation (GitHub Pages)
+docs/pitch_deck.html          interactive 6-chapter executive and lab manager pitch walkthrough
+docs/plate2lims_slack.jpeg    live Slack alert screenshot (loaded run + validation rejection)
 tools/make_fake_exports.py    synthetic plate maps + valid/invalid export generator
 tools/run_demo.sh             end-to-end demo runner (local or sftp)
 tools/setup_local_sftp.sh     locked-down local sshd setup for Linux SFTP demo
